@@ -45,14 +45,21 @@ runs:
         if exist "%LOCALAPPDATA%\rql\rql.exe" echo %LOCALAPPDATA%\rql>>"%GITHUB_PATH%"
         if not exist "%LOCALAPPDATA%\rql\rql.exe" echo %LOCALAPPDATA%\rql\current>>"%GITHUB_PATH%"
 
-    # A step of its own, so it finds rql the way the workflow's next step will: through GITHUB_PATH.
-    - name: Check rql is on the PATH
+    # A step of its own, so it finds rql the way the workflow's next step will: through GITHUB_PATH. An rql that is
+    # found but cannot start fails here, with its first line as the error: on a bare Linux image that line names the
+    # missing ICU library and how to install it.
+    - name: Check rql runs from the PATH
       id: unix
       if: runner.os != 'Windows'
       shell: bash
-      run: echo "version=$(rql --version)" >> "$GITHUB_OUTPUT"
+      run: |
+        if ! version=$(rql --version 2>&1); then
+          echo "::error title=rql was installed but did not start::$(printf '%s' "$version" | head -n 1)"
+          exit 1
+        fi
+        echo "version=$version" >> "$GITHUB_OUTPUT"
 
-    - name: Check rql is on the PATH
+    - name: Check rql runs from the PATH
       id: windows
       if: runner.os == 'Windows'
       shell: cmd

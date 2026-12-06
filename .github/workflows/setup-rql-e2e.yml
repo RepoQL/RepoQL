@@ -57,13 +57,14 @@ jobs:
 
   # Hosted Ubuntu already has ~/.local/bin on its PATH, which hides a missing GITHUB_PATH entry. A bare container has
   # no such entry, like a clean self-hosted runner, so here only the action can have put rql on the PATH.
+  # rql itself needs ICU, which a bare image lacks: without it rql is found and then aborts at start.
   container:
     runs-on: ubuntu-latest
     container: ubuntu:24.04
     timeout-minutes: 15
     steps:
-      - name: Install what the installer needs
-        run: apt-get update && apt-get install -y --no-install-recommends curl ca-certificates
+      - name: Install what the installer and rql need
+        run: apt-get update && apt-get install -y --no-install-recommends curl ca-certificates libicu74
 
       - uses: actions/checkout@v4
 
@@ -78,6 +79,30 @@ jobs:
       - name: A later step finds rql
         shell: bash
         run: rql --version
+
+  # The same bare container without ICU: rql is installed and found, and cannot start. The action must fail there, at
+  # its own check, and not hand the job an rql that aborts in the next step.
+  container-without-icu:
+    runs-on: ubuntu-latest
+    container: ubuntu:24.04
+    timeout-minutes: 15
+    steps:
+      - name: Install what the installer needs, and not ICU
+        run: apt-get update && apt-get install -y --no-install-recommends curl ca-certificates
+
+      - uses: actions/checkout@v4
+
+      - id: setup
+        uses: ./setup-rql
+        continue-on-error: true
+
+      - name: The action failed, and rql was on the PATH when it did
+        shell: bash
+        env:
+          OUTCOME: ${{ steps.setup.outcome }}
+        run: |
+          test "$OUTCOME" = "failure"
+          command -v rql
 
   # An older release than the latest, so a pass cannot come from the default.
   pinned:
