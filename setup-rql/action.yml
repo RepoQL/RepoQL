@@ -1,0 +1,68 @@
+# Installs rql on a GitHub Actions runner and puts it on the PATH of the steps that follow.
+#
+# The hosted installers place the binary (~/.local/bin on macOS and Linux, %LOCALAPPDATA%\rql on Windows) and register
+# that directory with shell startup files or the user PATH registry. A job's later steps read neither, so this action
+# also appends the directory to GITHUB_PATH. Proven end to end by .github/workflows/setup-rql-e2e.yml.
+name: Set up RepoQL
+description: Installs rql, RepoQL's command line, and puts it on the PATH of the steps that follow.
+author: RepoQL
+
+inputs:
+  version:
+    description: The rql version to install, such as 1.7.26. Left out, the latest release.
+    required: false
+    default: ""
+
+outputs:
+  version:
+    description: The version of rql that was installed.
+    value: ${{ steps.unix.outputs.version || steps.windows.outputs.version }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install rql
+      if: runner.os != 'Windows'
+      shell: bash
+      env:
+        REPOQL_INSTALL_VERSION: ${{ inputs.version }}
+      run: |
+        curl -fsSL https://downloads.repoql.ai/latest/install-rql.sh | bash
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+    # Windows PowerShell runs the installer, with PSModulePath cleared: a runner started from PowerShell 7 hands down
+    # module directories that Windows PowerShell cannot load. cmd is the one shell every Windows runner has.
+    # The installer falls back to %LOCALAPPDATA%\rql\current when it cannot hard-link the stable name.
+    - name: Install rql
+      if: runner.os == 'Windows'
+      shell: cmd
+      env:
+        REPOQL_INSTALL_VERSION: ${{ inputs.version }}
+        REPOQL_INSTALL_NONINTERACTIVE: "1"
+      run: |
+        set "PSModulePath="
+        powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$ErrorActionPreference = 'Stop'; [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; irm https://downloads.repoql.ai/latest/install-rql.ps1 | iex" || exit /b 1
+        if exist "%LOCALAPPDATA%\rql\rql.exe" echo %LOCALAPPDATA%\rql>>"%GITHUB_PATH%"
+        if not exist "%LOCALAPPDATA%\rql\rql.exe" echo %LOCALAPPDATA%\rql\current>>"%GITHUB_PATH%"
+
+    # A step of its own, so it finds rql the way the workflow's next step will: through GITHUB_PATH. An rql that is
+    # found but cannot start fails here, with its first line as the error: on a bare Linux image that line names the
+    # missing ICU library and how to install it.
+    - name: Check rql runs from the PATH
+      id: unix
+      if: runner.os != 'Windows'
+      shell: bash
+      run: |
+        if ! version=$(rql --version 2>&1); then
+          echo "::error title=rql was installed but did not start::$(printf '%s' "$version" | head -n 1)"
+          exit 1
+        fi
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+
+    - name: Check rql runs from the PATH
+      id: windows
+      if: runner.os == 'Windows'
+      shell: cmd
+      run: |
+        rql --version || exit /b 1
+        for /f "delims=" %%v in ('rql --version') do echo version=%%v>>"%GITHUB_OUTPUT%"
