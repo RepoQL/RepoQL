@@ -47,3 +47,11 @@ irm https://downloads.repoql.ai/latest/install-rql.ps1 | iex
 ```
 
 Then `rql --version` to verify, and `rql install` to wire it into your AI agent.
+
+**GitHub Actions** — the [setup-rql action](setup-rql/README.md) installs `rql` and puts it on the PATH of the steps that follow:
+
+By downloading and using RepoQL, you agree to the [Customer Terms and Software Licence](https://repoql.com/terms/2026-09-11/).
+
+```yaml
+- uses: RepoQL/RepoQL/setup-rql@v1
+```

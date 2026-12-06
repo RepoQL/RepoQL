@@ -1,0 +1,99 @@
+# End-to-end proof of the setup-rql action: on a runner with no rql, one `uses:` step must leave rql on the PATH of the
+# steps that follow, in every shell a workflow runs them in. The installers register the install directory with shell
+# startup files or the user PATH registry, which a job's later steps do not read, so only the action's own GITHUB_PATH
+# entry can be what makes a later step find rql.
+name: setup-rql-e2e
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "setup-rql/**"
+      - ".github/workflows/setup-rql-e2e.yml"
+  pull_request:
+    paths:
+      - "setup-rql/**"
+      - ".github/workflows/setup-rql-e2e.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  hosted:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The runner starts without rql
+        shell: bash
+        run: |
+          if command -v rql; then echo "rql is already on this runner, so this job would prove nothing"; exit 1; fi
+
+      - id: setup
+        uses: ./setup-rql
+
+      - name: A later bash step finds rql
+        shell: bash
+        env:
+          INSTALLED: ${{ steps.setup.outputs.version }}
+        run: |
+          test -n "$INSTALLED"
+          test "$(rql --version)" = "$INSTALLED"
+
+      - name: A later PowerShell step finds rql
+        shell: pwsh
+        run: rql --version
+
+      - name: A later cmd step finds rql
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: rql --version
+
+  # Hosted Ubuntu already has ~/.local/bin on its PATH, which hides a missing GITHUB_PATH entry. A bare container has
+  # no such entry, like a clean self-hosted runner, so here only the action can have put rql on the PATH.
+  container:
+    runs-on: ubuntu-latest
+    container: ubuntu:24.04
+    timeout-minutes: 15
+    steps:
+      - name: Install what the installer needs
+        run: apt-get update && apt-get install -y --no-install-recommends curl ca-certificates
+
+      - uses: actions/checkout@v4
+
+      - name: The PATH has no ~/.local/bin and no rql
+        shell: bash
+        run: |
+          if printf '%s' "$PATH" | tr ':' '\n' | grep -qx "$HOME/.local/bin"; then echo "the install directory is already on the PATH, so this job would prove nothing"; exit 1; fi
+          if command -v rql; then echo "rql is already in this container"; exit 1; fi
+
+      - uses: ./setup-rql
+
+      - name: A later step finds rql
+        shell: bash
+        run: rql --version
+
+  # An older release than the latest, so a pass cannot come from the default.
+  pinned:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: setup
+        uses: ./setup-rql
+        with:
+          version: 1.7.25
+
+      - name: The pinned version is the one installed
+        env:
+          INSTALLED: ${{ steps.setup.outputs.version }}
+        run: |
+          test "$INSTALLED" = "1.7.25"
+          test "$(rql --version)" = "1.7.25"
