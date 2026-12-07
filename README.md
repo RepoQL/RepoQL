@@ -2,11 +2,13 @@
 
 Queryable code intelligence for AI coding agents.
 
-[Official website](https://repoql.com) · [Codex plugin](plugins/repoql-codex/README.md) · [Cursor plugin](plugins/repoql-cursor/README.md) · [Uplink plugin](plugins/repoql-uplink/README.md) · [OpenCode plugin](plugins/repoql-opencode/README.md)
+[Official website](https://repoql.com) · [Antigravity plugin](plugins/repoql-antigravity/README.md) · [Codex plugin](plugins/repoql-codex/README.md) · [Cursor plugin](plugins/repoql-cursor/README.md) · [Uplink plugin](plugins/repoql-uplink/README.md) · [OpenCode plugin](plugins/repoql-opencode/README.md)
 
 ## Install
 
 By downloading and using RepoQL, you agree to the [Customer Terms and Software Licence](https://repoql.com/terms/2026-09-11/).
+
+**Antigravity** — [install the RepoQL Antigravity plugin](plugins/repoql-antigravity/README.md).
 
 **Codex** — [install the RepoQL Codex plugin](plugins/repoql-codex/README.md).
 

@@ -1,0 +1,67 @@
+{
+  "repoql-session-start": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "./scripts/session-start.sh",
+        "timeout": 240
+      }
+    ]
+  },
+  "repoql-post-edit": {
+    "PostToolUse": [
+      {
+        "matcher": "^(edit_file|write_file|replace_file_content|multi_replace_file_content|write_to_file)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./scripts/worktree-track-hook.sh",
+            "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "./scripts/concepts-write-hook.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "repoql-post-read": {
+    "PostToolUse": [
+      {
+        "matcher": "^(read_file|view_file)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./scripts/vocabulary-read-hook.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "repoql-post-command": {
+    "PostToolUse": [
+      {
+        "matcher": "^run_command$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./scripts/worktree-command-hook.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "repoql-flush-context": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "./scripts/flush-context-hook.sh",
+        "timeout": 5
+      }
+    ]
+  }
+}
