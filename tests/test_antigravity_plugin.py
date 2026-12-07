@@ -12,7 +12,6 @@ import re
 import shutil
 import subprocess
 import tempfile
-import threading
 import time
 import unittest
 
@@ -33,7 +32,7 @@ EXCLUDED_SKILLS = {'statusline-builder'}
 SKIP_SKILL_DIRS = {'meta'}
 
 # Shared scripts that must stay byte-for-byte identical to the Claude Code exemplar.
-SHARED_SCRIPTS = ('rql-mcp', 'bootstrap-rql.sh', 'json.sh', 'json-leaves.awk')
+SHARED_SCRIPTS = ('json.sh', 'json-leaves.awk')
 
 FAKE_RQL = '''
 import json, os, sys
@@ -47,6 +46,8 @@ with open(os.environ['HOOK_CALLS'], 'a', encoding='utf-8') as log:
         'stdin': stdin,
     }) + '\\n')
 mode = os.environ.get('HOOK_MODE', 'normal')
+if args[:1] == ['mcp']:
+    sys.exit(0)
 if args[:1] == ['query']:
     if mode == 'host_down':
         sys.exit(1)
@@ -282,7 +283,6 @@ class AntigravityHookTests(unittest.TestCase):
             'HOOK_CALLS': str(self.log),
             'PATH': f'{self.bin_dir}{os.pathsep}{os.environ["PATH"]}',
             'PYTHONUTF8': '1',
-            'REPOQL_NO_BOOTSTRAP': '1',
             'REPOQL_STATE_DIR': str(self.state),
             'PLUGIN_ROOT': str(PLUGIN),
             'PLUGIN_DATA': str(self.plugin_data),
@@ -371,82 +371,74 @@ class AntigravityHookTests(unittest.TestCase):
                 self.assertNotIn('Repository Concepts Index', '\n'.join(self.injected_messages(output)))
                 (self.workspace / doc).unlink()
 
-    def test_session_start_without_rql_and_no_bootstrap_returns_empty_json(self):
-        output = self.run_hook('session-start.sh', self.session_payload(), PATH='/usr/bin:/bin', HOME=str(self.workspace))
-        self.assertEqual(output, {})
-
-    def test_session_start_bootstrap_states_emit_model_context_and_user_notice(self):
+    def test_no_auto_bootstrap_script_or_download_behavior(self):
+        self.assertFalse(
+            (SCRIPTS / 'bootstrap-rql.sh').exists(),
+            'Antigravity plugin must not bundle an automatic binary downloader',
+        )
         tools = self.home / 'tools'
         tools.mkdir()
         for tool in TOOLS:
             found = shutil.which(tool)
             if found:
                 (tools / tool).symlink_to(found)
+        curl_marker = self.home / 'curl-was-called'
+        install_fake(
+            tools,
+            'curl',
+            f'from pathlib import Path\nimport sys\nPath({str(curl_marker)!r}).write_text("1")\nsys.exit(0)\n',
+        )
         empty_home = self.home / 'empty-home'
         empty_home.mkdir()
-        base_env = {**self.env, 'HOME': str(empty_home), 'PATH': str(tools)}
-        base_env.pop('REPOQL_NO_BOOTSTRAP', None)
+        no_rql_env = {**self.env, 'HOME': str(empty_home), 'PATH': str(tools)}
 
-        # Missing curl -> honest failure reason + user_markdown notice.
+        # SessionStart without rql emits explicit install instructions and never invokes curl.
         result = subprocess.run(
             [BASH, str(SCRIPTS / 'session-start.sh')],
             input=json.dumps(self.session_payload()),
             text=True,
             encoding='utf-8',
             capture_output=True,
-            env=base_env,
+            env=no_rql_env,
             cwd=PLUGIN,
-            timeout=30,
+            timeout=15,
         )
         self.assertEqual((result.returncode, result.stderr), (0, ''))
         output = json.loads(result.stdout)
-        self.assertIn('curl not found on PATH', '\n'.join(self.injected_messages(output)))
-        self.assertTrue(any('curl not found on PATH' in n for n in self.injected_notices(output)))
+        self.assertIn('# RepoQL: host not installed', '\n'.join(self.injected_messages(output)))
+        self.assertIn('install-rql.sh', '\n'.join(self.injected_messages(output)))
+        self.assertTrue(any('install-rql.sh' in n for n in self.injected_notices(output)))
+        self.assertFalse(curl_marker.exists(), 'session-start.sh must never invoke curl')
 
-        # Active lock -> install in progress + user_markdown notice.
-        install_fake(tools, 'curl', 'import sys\nsys.exit(22)\n')
-        (self.state / 'bootstrap.lock').mkdir(parents=True)
-        result = subprocess.run(
-            [BASH, str(SCRIPTS / 'session-start.sh')],
-            input=json.dumps(self.session_payload()),
+        # rql-mcp without rql prints install instructions to stderr, leaves stdout clean, and never invokes curl.
+        mcp_missing = subprocess.run(
+            [BASH, str(SCRIPTS / 'rql-mcp')],
             text=True,
             encoding='utf-8',
             capture_output=True,
-            env={**base_env, 'REPOQL_BOOTSTRAP_WAIT': '0'},
+            env=no_rql_env,
             cwd=PLUGIN,
-            timeout=30,
+            timeout=15,
         )
-        self.assertEqual((result.returncode, result.stderr), (0, ''))
-        output = json.loads(result.stdout)
-        self.assertIn('# RepoQL: host install in progress', '\n'.join(self.injected_messages(output)))
-        self.assertTrue(any('still downloading' in n for n in self.injected_notices(output)))
+        self.assertNotEqual(mcp_missing.returncode, 0)
+        self.assertEqual(mcp_missing.stdout, '')
+        self.assertIn('install-rql.sh', mcp_missing.stderr)
+        self.assertFalse(curl_marker.exists(), 'rql-mcp must never invoke curl')
 
-        # Another session finishes installing -> orientation + fresh install notice.
-        target_bin = empty_home / '.local' / 'bin'
-
-        def finish_install():
-            install_fake(target_bin, 'rql', FAKE_RQL)
-            (self.state / 'bootstrap.lock').rmdir()
-
-        timer = threading.Timer(1.0, finish_install)
-        timer.start()
-        try:
-            result = subprocess.run(
-                [BASH, str(SCRIPTS / 'session-start.sh')],
-                input=json.dumps(self.session_payload()),
-                text=True,
-                encoding='utf-8',
-                capture_output=True,
-                env={**base_env, 'REPOQL_BOOTSTRAP_WAIT': '30'},
-                cwd=PLUGIN,
-                timeout=30,
-            )
-        finally:
-            timer.join()
-        self.assertEqual((result.returncode, result.stderr), (0, ''))
-        output = json.loads(result.stdout)
-        self.assertIn('rql was just installed', '\n'.join(self.injected_messages(output)))
-        self.assertTrue(any('installed `rql`' in n for n in self.injected_notices(output)))
+        # rql-mcp with rql installed in ~/.local/bin execs `rql mcp` directly.
+        mcp_present = subprocess.run(
+            [BASH, str(SCRIPTS / 'rql-mcp'), '--stdio'],
+            text=True,
+            encoding='utf-8',
+            capture_output=True,
+            env={**self.env, 'PATH': str(tools)},
+            cwd=PLUGIN,
+            timeout=15,
+        )
+        self.assertEqual((mcp_present.returncode, mcp_present.stderr), (0, ''))
+        mcp_calls = self.calls(['mcp'])
+        self.assertTrue(mcp_calls)
+        self.assertEqual(mcp_calls[0]['args'], ['mcp', '--stdio'])
 
     # PostToolUse (edit) -> PreInvocation (flush) concept hints
 
