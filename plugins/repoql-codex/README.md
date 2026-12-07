@@ -5,7 +5,7 @@ tags: [repoql, codex, plugin, mcp, code-intelligence]
 
 # RepoQL for Codex
 
-RepoQL gives ChatGPT and Codex a pre-built structural index of a codebase. The plugin bundles the MCP server, task-specific skills, research agents, automatic setup, and repository context hooks in one install.
+RepoQL gives ChatGPT and Codex a pre-built structural index of a codebase. The plugin bundles the MCP server, task-specific skills, research agents, and repository context hooks in one install.
 
 ## Install
 
@@ -16,21 +16,23 @@ codex plugin marketplace add RepoQL/RepoQL
 codex plugin add repoql-codex@repoql
 ```
 
-Review and trust the plugin hooks when Codex asks. The startup hook installs `rql` from `downloads.repoql.ai` when it is missing, then the bundled MCP configuration starts `rql mcp`. Set `REPOQL_NO_BOOTSTRAP=1` to disable automatic installation.
+Review and trust the repository context hooks when Codex asks. The plugin starts its MCP server with `rql mcp`. Check whether the CLI is available with `rql --version`.
 
-To install `rql` manually:
+If the command is missing, ask ChatGPT “Help me install the RepoQL CLI” or run the installer for your system.
 
-By downloading and using RepoQL, you agree to the [Customer Terms and Software Licence](https://repoql.com/terms/2026-09-11/).
+**macOS or Linux**
 
 ```sh
-# macOS or Linux
 curl -fsSL https://downloads.repoql.ai/latest/install-rql.sh | bash
+```
 
-# Windows PowerShell
+**Windows PowerShell**
+
+```powershell
 irm https://downloads.repoql.ai/latest/install-rql.ps1 | iex
 ```
 
-Start a new Codex task after installation or an update so the refreshed plugin and PATH are loaded.
+After installation, open a fresh terminal, verify `rql --version`, and start a new Codex task so the MCP server picks up the CLI.
 
 ## What is included
 
@@ -64,7 +66,7 @@ The `research` skill can ask Codex to delegate independent directions to researc
 
 ### Hooks
 
-- `SessionStart` bootstraps `rql`, reports imported repositories and accessible uplinks, and injects `.repoql/concepts/readme.md` (or `README.md`) when present, including after context compaction.
+- `SessionStart` offers setup guidance when `rql` is missing. With the CLI installed, it reports imported repositories and accessible uplinks, and injects `.repoql/concepts/readme.md` (or `README.md`) when present, including after context compaction.
 - `PreToolUse` loads concepts relevant to files touched by `apply_patch` immediately before a change.
 - **PostToolUse (reads)** — defines known terms and aliases from returned text after native `Read`/`read_file` and RepoQL MCP `read` calls. Each definition appears once per session in the serving host; a host restart resets that memory. Scope comes from the read target.
 
