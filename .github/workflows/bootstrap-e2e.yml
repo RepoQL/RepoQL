@@ -68,6 +68,18 @@ jobs:
           claude --version
           claude plugin marketplace add "$PWD"
           claude plugin install repoql@repoql-plugins
+          # Claude Code 2.1.337+ skips MCP health checks in untrusted folders; mark the checkout trusted.
+          node <<'EOF'
+          const fs = require("fs"), os = require("os"), path = require("path");
+          const file = path.join(os.homedir(), ".claude.json");
+          const cfg = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
+          cfg.projects = cfg.projects || {};
+          const cwd = fs.realpathSync(process.cwd());
+          for (const key of new Set([process.cwd(), cwd, cwd.replace(/\\/g, "/")])) {
+            cfg.projects[key] = Object.assign({}, cfg.projects[key], { hasTrustDialogAccepted: true });
+          }
+          fs.writeFileSync(file, JSON.stringify(cfg, null, 2));
+          EOF
 
       - name: Launch PATH has no rql and no ~/.local/bin
         run: |
@@ -118,6 +130,18 @@ jobs:
           claude --version
           claude plugin marketplace add "$PWD"
           claude plugin install repoql@repoql-plugins
+          # Claude Code 2.1.337+ skips MCP health checks in untrusted folders; mark the checkout trusted.
+          @'
+          const fs = require("fs"), os = require("os"), path = require("path");
+          const file = path.join(os.homedir(), ".claude.json");
+          const cfg = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
+          cfg.projects = cfg.projects || {};
+          const cwd = fs.realpathSync(process.cwd());
+          for (const key of new Set([process.cwd(), cwd, cwd.replace(/\\/g, "/")])) {
+            cfg.projects[key] = Object.assign({}, cfg.projects[key], { hasTrustDialogAccepted: true });
+          }
+          fs.writeFileSync(file, JSON.stringify(cfg, null, 2));
+          '@ | node
 
       - name: Server connects on a machine with no rql
         shell: pwsh
