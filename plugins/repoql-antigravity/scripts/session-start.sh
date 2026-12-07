@@ -1,7 +1,8 @@
 #!/bin/bash
-# RepoQL SessionStart hook for Antigravity — bootstrap the rql host if needed,
-# inject repository orientation, and load .repoql/concepts/README.md when not
-# already imported by AGENTS.md or GEMINI.md.
+# RepoQL SessionStart hook for Antigravity — inject repository orientation and
+# load .repoql/concepts/README.md when not already imported by AGENTS.md or
+# GEMINI.md. Never downloads or installs binaries; if rql is missing, tells the
+# user how to install it explicitly.
 #
 # Always exits 0 with valid JSON so a missing rql, a down host, or an unindexed
 # repo never blocks a session.
@@ -31,49 +32,22 @@ fi
 
 # Hooks may run with a minimal PATH; rql installs to ~/.local/bin on macOS/Linux
 # and %LOCALAPPDATA%\rql on Windows.
-launch_path="$PATH"
 agy_add_rql_to_path
-
-fresh_install=""
-bootstrap_status=0
-bootstrap_reason=""
-if ! command -v rql >/dev/null 2>&1; then
-    if bootstrap_reason=$(REPOQL_LAUNCH_PATH="$launch_path" "$script_dir/bootstrap-rql.sh"); then
-        fresh_install=1
-    else
-        bootstrap_status=$?
-    fi
-    [ -n "$fresh_install" ] && sleep 3
-fi
 
 ctx=""
 notice=""
 if ! command -v rql >/dev/null 2>&1; then
-    if [ "${REPOQL_NO_BOOTSTRAP:-0}" != "1" ]; then
-        if [ "$bootstrap_status" = "2" ]; then
-            ctx="# RepoQL: host install in progress"$'\n'
-            ctx+="The RepoQL plugin is installed and the rql binary is still downloading in the background, so RepoQL tools are not available yet. They appear in this session when the download finishes if the repoql MCP server is connected; otherwise tell the user to refresh it from Additional Options (...) > MCP Servers, or start a new session in a minute. Nothing needs installing by hand."$'\n'
-            notice="RepoQL is still downloading \`rql\` (about 180 MB). Its tools appear when the download finishes; if they do not, refresh \`repoql\` in **MCP Servers**."
-        else
-            ctx="# RepoQL: host not installed"$'\n'
-            ctx+="The repoql plugin is installed but the rql binary is missing and ${bootstrap_reason:-automatic install failed}. Tell the user to install it manually and start a new session:"$'\n'
-            ctx+='  macOS/Linux:        curl -fsSL https://downloads.repoql.ai/latest/install-rql.sh | bash'$'\n'
-            ctx+='  Windows PowerShell: irm https://downloads.repoql.ai/latest/install-rql.ps1 | iex'$'\n'
-            notice="RepoQL could not install \`rql\`: ${bootstrap_reason:-automatic install failed}. Install it manually, then start a new session: \`curl -fsSL https://downloads.repoql.ai/latest/install-rql.sh | bash\`"
-        fi
-    fi
+    ctx="# RepoQL: host not installed"$'\n'
+    ctx+="The repoql plugin is installed, but the rql binary was not found on PATH. RepoQL does not install binaries automatically. Tell the user to install rql and then refresh the repoql MCP server or start a new session:"$'\n'
+    ctx+='  macOS/Linux:        curl -fsSL https://downloads.repoql.ai/latest/install-rql.sh | bash'$'\n'
+    ctx+='  Windows PowerShell: irm https://downloads.repoql.ai/latest/install-rql.ps1 | iex'$'\n'
+    notice="RepoQL needs the \`rql\` CLI installed before its tools can run. Install it with \`curl -fsSL https://downloads.repoql.ai/latest/install-rql.sh | bash\` (or \`irm https://downloads.repoql.ai/latest/install-rql.ps1 | iex\` on Windows), then refresh \`repoql\` in **MCP Servers** or start a new session."
 else
     ctx="# RepoQL: Repository Orientation"$'\n'
     if [ -n "$workspace" ]; then
         ctx+="Workspace: $workspace (pass workspace=\"$workspace\" or run command(\"host switch '$workspace'\") if repoql_repoql reports a different directory or 'not a workspace')."$'\n'
     fi
-    if [ -n "$fresh_install" ]; then
-        installed_in=$(command -v rql)
-        installed_in=${installed_in%/*}
-        case "$installed_in" in "$HOME"/*) installed_in="~${installed_in#"$HOME"}" ;; esac
-        notice="RepoQL installed \`rql\` to \`$installed_in\`."
-        ctx+=$'\n'"rql was just installed (first session with this plugin). The host indexes this repository in the background, so RepoQL tools may need a moment before returning results. If the RepoQL MCP tools are unavailable, refresh the repoql server from Additional Options (...) > MCP Servers or start a new session."$'\n'
-    elif [ -n "$workspace" ]; then
+    if [ -n "$workspace" ]; then
         query_out=$(mktemp "${TMPDIR:-/tmp}/repoql-imports.XXXXXX" 2>/dev/null) || query_out="${TMPDIR:-/tmp}/repoql-imports.$$"
         guard=""
         command -v timeout >/dev/null 2>&1 && guard="timeout 30"

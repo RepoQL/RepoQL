@@ -4,7 +4,7 @@
       {
         "type": "command",
         "command": "./scripts/session-start.sh",
-        "timeout": 240
+        "timeout": 30
       }
     ]
   },
