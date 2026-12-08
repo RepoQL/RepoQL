@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "repoql-uplink": {
+      "url": "https://mcp.repoql.com/uplink"
+    }
+  }
+}
