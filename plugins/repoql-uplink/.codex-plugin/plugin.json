@@ -1,0 +1,42 @@
+{
+  "name": "repoql-uplink",
+  "version": "1.0.6",
+  "description": "Your organization's RepoQL uplinks from one remote connection — query shared code indexes with no local install.",
+  "author": {
+    "name": "Clanker Gear Limited",
+    "url": "https://repoql.com"
+  },
+  "homepage": "https://repoql.com",
+  "repository": "https://github.com/RepoQL/RepoQL",
+  "license": "MIT",
+  "keywords": [
+    "code-intelligence",
+    "code-search",
+    "repository",
+    "uplink",
+    "remote",
+    "mcp",
+    "semantic-search"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "RepoQL Uplink",
+    "shortDescription": "Search your team's shared RepoQL indexes",
+    "longDescription": "Search, read and compare code across your organization's hosted RepoQL indexes. Sign in with your RepoQL account and select an uplink for the task.",
+    "developerName": "Clanker Gear Limited",
+    "category": "Coding",
+    "capabilities": [
+      "Interactive",
+      "Read"
+    ],
+    "websiteURL": "https://repoql.com",
+    "privacyPolicyURL": "https://repoql.com/privacy/",
+    "termsOfServiceURL": "https://repoql.com/terms/",
+    "defaultPrompt": [
+      "Show me the RepoQL uplinks I can access",
+      "Which repositories are indexed on my default uplink?",
+      "Compare how two uplinks handle retries and cite the source for each."
+    ]
+  }
+}

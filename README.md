@@ -10,7 +10,7 @@ By downloading and using RepoQL, you agree to the [Customer Terms and Software L
 
 **Antigravity** — [install the RepoQL Antigravity plugin](plugins/repoql-antigravity/README.md).
 
-**Codex** — [install the RepoQL Codex plugin](plugins/repoql-codex/README.md).
+**Codex** — install [RepoQL for a local checkout](plugins/repoql-codex/README.md) or [RepoQL Uplink for shared remote indexes](plugins/repoql-uplink/README.md#codex).
 
 **Cursor** — [install the RepoQL Cursor plugin](plugins/repoql-cursor/README.md).
 

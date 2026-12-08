@@ -1,14 +1,14 @@
-# RepoQL Uplink Plugin for Claude
+# RepoQL Uplink Plugin for Codex and Claude
 
 Your organization's shared RepoQL indexes, from one remote connection. Nothing to install on this machine.
 
-An uplink is a RepoQL index your organization hosts. This plugin connects Claude to the single endpoint that reaches every uplink your account can access, so Claude can search and read your team's repositories without cloning them. It works in Claude Code, the Claude desktop app, and claude.ai.
+An uplink is a RepoQL index your organization hosts. This plugin connects your assistant to the single endpoint that reaches every uplink your account can access, so it can search and read your team's repositories without cloning them. It works in Codex, Claude Code, the Claude desktop app, and claude.ai.
 
 ## Which plugin
 
 | You want | Install |
 |---|---|
-| Code intelligence for the repository you are working in, plus uplinks by name | [`repoql`](https://github.com/RepoQL/RepoQL/tree/main/plugins/repoql) |
+| Code intelligence for the repository you are working in, plus uplinks by name | [RepoQL for Codex](../repoql-codex/README.md) or [RepoQL for Claude](../repoql/README.md) |
 | Only your organization's shared indexes, with no local binary — a cloud session, a locked-down machine, a repository you have not cloned | `repoql-uplink` |
 
 Install one. The `repoql` plugin already reaches the same uplinks through its local tools.
@@ -16,6 +16,15 @@ Install one. The `repoql` plugin already reaches the same uplinks through its lo
 ## Installation
 
 You need a RepoQL account with access to at least one uplink. An organization admin hosts one with `rql uplink`.
+
+### Codex
+
+```sh
+codex plugin marketplace add RepoQL/RepoQL
+codex plugin add repoql-uplink@repoql
+```
+
+Start a new Codex session and follow the RepoQL OAuth sign-in prompt. Ask “Which RepoQL uplinks can I access?” to verify the connection. If you need to sign in again, run `codex mcp login repoql-uplink`. Use `codex mcp list` to check that the server is enabled.
 
 ### Claude Code
 
@@ -77,14 +86,14 @@ The rest are the same skills the `repoql` plugin ships, loaded from the uplink a
 
 ### No hooks, no binary
 
-The plugin starts no process and downloads nothing. It runs wherever Claude can reach the endpoint.
+The plugin starts no process and downloads nothing. It requires access to the remote endpoint.
 
 ## What leaves your machine
 
 The plugin is one remote MCP connection to `https://mcp.repoql.com/uplink`. Nothing runs locally.
 
-- **Sign-in:** the connection signs in through your browser with OAuth, using your RepoQL account. Claude stores the resulting token; the plugin holds no credential of its own.
-- **Each tool call:** its parameters — globs, keywords, questions, SQL — go to `mcp.repoql.com`. The service relays the call to the uplink you choose, a RepoQL host that your organization runs, and returns that host's answer to Claude.
+- **Sign-in:** the connection signs in through your browser with OAuth, using your RepoQL account. Your MCP client stores the resulting token; the plugin holds no credential of its own.
+- **Each tool call:** its parameters — globs, keywords, questions, SQL — go to `mcp.repoql.com`. The service relays the call to the uplink you choose, a RepoQL host that your organization runs, and returns that host's answer to your assistant.
 - **What the answers contain:** code and documents from the repositories that uplink indexes, limited to the uplinks your account can access.
 RepoQL handles both under its privacy policy. See [Your data](https://repoql.com/docs/your-data/), the [privacy policy](https://repoql.com/privacy/) and the [subprocessors](https://repoql.com/subprocessors/).
 
@@ -102,7 +111,7 @@ The index reflects pushed code. Your uncommitted edits are not in it.
 
 | What you see | What to do |
 |---|---|
-| The server needs authentication | Claude Code: `/mcp` → the `repoql-uplink` server → sign in. Desktop app or claude.ai: the `repoql-uplink` connector → **Connect**. |
+| The server needs authentication | Codex: follow the [Codex sign-in steps](#codex). Claude Code: `/mcp` → the `repoql-uplink` server → sign in. Desktop app or claude.ai: the `repoql-uplink` connector → **Connect**. |
 | The server fails to connect | Check the endpoint. If your service uses another shared URL, add that URL as your own connector. |
 | No uplinks, or one is missing | Check the signed-in account and organization, then ask your RepoQL admin about access. |
 | An uplink is offline | Ask its operator to restore it. |
