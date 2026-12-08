@@ -8,7 +8,7 @@ Queryable code intelligence for AI coding agents.
 
 By downloading and using RepoQL, you agree to the [Customer Terms and Software Licence](https://repoql.com/terms/2026-09-11/).
 
-**Antigravity** — [install the RepoQL Antigravity plugin](plugins/repoql-antigravity/README.md).
+**Antigravity** — install [RepoQL for a local checkout](plugins/repoql-antigravity/README.md) or [RepoQL Uplink for shared remote indexes](plugins/repoql-uplink-antigravity/README.md).
 
 **Codex** — install [RepoQL for a local checkout](plugins/repoql-codex/README.md) or [RepoQL Uplink for shared remote indexes](plugins/repoql-uplink/README.md#codex).
 
