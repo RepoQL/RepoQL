@@ -162,10 +162,13 @@ class SharedScriptTests(unittest.TestCase):
     HARNESSES = ('repoql', 'repoql-codex', 'repoql-cursor')
 
     def test_shared_scripts_stay_identical_across_plugins(self):
-        for name in ('json.sh', 'json-leaves.awk', 'hook-io.ps1', 'bootstrap-rql.ps1'):
+        for name in ('json.sh', 'json-leaves.awk', 'hook-io.ps1'):
             with self.subTest(script=name):
                 copies = {(PLUGINS / harness / 'scripts' / name).read_bytes() for harness in self.HARNESSES}
                 self.assertEqual(len(copies), 1)
+        # The Claude Code plugin installs nothing, so only the plugins that still bootstrap share the bootstrap.
+        copies = {(PLUGINS / harness / 'scripts' / 'bootstrap-rql.ps1').read_bytes() for harness in ('repoql-codex', 'repoql-cursor')}
+        self.assertEqual(len(copies), 1)
 
     def test_every_hook_has_a_bash_and_a_powershell_implementation(self):
         for harness in self.HARNESSES:

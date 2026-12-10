@@ -16,7 +16,7 @@ By downloading and using RepoQL, you agree to the [Customer Terms and Software L
 
 **OpenCode 2** — `opencode plugin add github:RepoQL/RepoQL`, or see the [OpenCode plugin](plugins/repoql-opencode/README.md).
 
-**Claude Code** — one-step plugin install (downloads the `rql` binary automatically on first use):
+**Claude Code** — install `rql` (below), then the plugin. The plugin never downloads anything itself; without `rql` it tells Claude how to install it.
 
 ```
 /plugin marketplace add RepoQL/RepoQL

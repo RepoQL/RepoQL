@@ -1,8 +1,11 @@
-# End-to-end proof of the plugin's binary bootstrap: on a bare runner (no rql),
-# running bootstrap-rql.sh alone must yield a working binary in the canonical
-# per-platform location — ~/.local/bin on macOS/Linux, %LOCALAPPDATA%\rql plus
-# a user PATH registry entry on Windows (where the hook runs under Git Bash and
-# delegates to the hosted PowerShell installer).
+# End-to-end proof of the binary bootstrap the Codex and Cursor plugins ship:
+# on a bare runner (no rql), running bootstrap-rql.sh alone must yield a working
+# binary in the canonical per-platform location — ~/.local/bin on macOS/Linux,
+# %LOCALAPPDATA%\rql plus a user PATH registry entry on Windows (where the hook
+# runs under Git Bash and delegates to the hosted PowerShell installer).
+#
+# The Claude Code plugin installs nothing; its jobs prove it downloads nothing
+# and connects once rql is installed by hand.
 name: bootstrap-e2e
 
 on:
@@ -31,7 +34,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Run bootstrap on a bare machine
-        run: plugins/repoql/scripts/bootstrap-rql.sh
+        run: plugins/repoql-codex/scripts/bootstrap-rql.sh
 
       - name: Verify rql in the canonical location
         run: |
@@ -40,13 +43,13 @@ jobs:
 
       - name: Re-run takes the already-installed fast path
         run: |
-          plugins/repoql/scripts/bootstrap-rql.sh
+          plugins/repoql-codex/scripts/bootstrap-rql.sh
           grep -c "installing from downloads.repoql.ai" "$HOME/.local/state/repoql/bootstrap.log" | grep -qx 1
 
-  # The claim the README makes: on a machine with no rql, and a launch PATH
-  # without ~/.local/bin, installing the plugin is enough for Claude Code
-  # itself to connect the bundled MCP server. No hook runs here, so only the
-  # launcher in .mcp.json can be what makes it work.
+  # The claims the README makes: on a machine with no rql, the bundled MCP
+  # server still connects, with no tools, and downloads nothing; once rql is
+  # installed by hand it connects through rql even when the launch PATH lacks
+  # ~/.local/bin.
   claude-code-unix:
     strategy:
       fail-fast: false
@@ -88,35 +91,30 @@ jobs:
           ! PATH="$launch_path" command -v rql
           test ! -e "$HOME/.local/bin/rql"
 
-      # The launcher answers the handshake while the download runs, so the
-      # server connects inside the default 30s timeout with no binary yet.
-      - name: Server connects on a machine with no rql
+      - name: Server connects on a machine with no rql, and downloads nothing
         run: |
           PATH="$LAUNCH_PATH" claude mcp list | tee first.txt
           grep -E 'plugin:repoql:repoql.*Connected' first.txt
+          sleep 5
+          test ! -e "$HOME/.local/bin/rql"
+          test ! -e "$HOME/.local/state/repoql"
 
-      - name: The download outlives that connection and installs the canonical binary
-        run: |
-          for _ in $(seq 1 180); do test -x "$HOME/.local/bin/rql" && break; sleep 5; done
-          cat "$HOME/.local/state/repoql/bootstrap.log" | tr '\r' '\n' | grep -v '%$' || true
-          "$HOME/.local/bin/rql" --version
-          grep -c "installing from downloads.repoql.ai" "$HOME/.local/state/repoql/bootstrap.log" | grep -qx 1
+      - name: Install rql by hand
+        run: curl -fsSL https://downloads.repoql.ai/latest/install-rql.sh | bash
 
       - name: Server connects through rql when the launch PATH still lacks it
         run: |
           PATH="$LAUNCH_PATH" claude mcp list | tee second.txt
           grep -E 'plugin:repoql:repoql.*Connected' second.txt
 
-  # On Windows the launcher is rql-mcp.cmd, which waits for the download, so
-  # the client's connection timeout is raised to cover it. The steps run Claude
-  # Code from pwsh on purpose: it is the user's PowerShell 7 terminal, whose
-  # PSModulePath the bootstrap must not hand to Windows PowerShell.
+  # On Windows the launcher is rql-mcp.cmd, which exits with the install
+  # command when there is no rql, so the server fails to connect until rql is
+  # installed by hand.
   claude-code-windows:
     runs-on: windows-latest
     timeout-minutes: 20
     env:
       ANTHROPIC_API_KEY: not-a-key-mcp-list-makes-no-api-call
-      MCP_TIMEOUT: "600000"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -143,20 +141,24 @@ jobs:
           fs.writeFileSync(file, JSON.stringify(cfg, null, 2));
           '@ | node
 
-      - name: Server connects on a machine with no rql
+      - name: With no rql the server does not connect, and nothing is downloaded
         shell: pwsh
         run: |
           if (Get-Command rql -ErrorAction SilentlyContinue) { throw 'rql is already on PATH' }
           claude mcp list | Tee-Object first.txt
-          if (-not (Select-String -Path first.txt -Pattern 'plugin:repoql:repoql.*Connected')) { throw 'the server did not connect' }
+          if (Select-String -Path first.txt -Pattern 'plugin:repoql:repoql.*Connected') { throw 'the server connected without rql' }
+          if (Test-Path (Join-Path $env:LOCALAPPDATA 'rql\rql.exe')) { throw 'the plugin installed rql' }
+
+      - name: Install rql by hand
+        shell: pwsh
+        run: |
+          irm https://downloads.repoql.ai/latest/install-rql.ps1 | iex
           & (Join-Path $env:LOCALAPPDATA 'rql\rql.exe') --version
 
       # Steps get the runner's original environment, so PATH still lacks the
       # installer's registry entry - the launcher must find rql.exe itself.
       - name: Server connects again without rql on PATH
         shell: pwsh
-        env:
-          MCP_TIMEOUT: "30000"
         run: |
           if (Get-Command rql -ErrorAction SilentlyContinue) { throw 'rql is on PATH; this step proves nothing' }
           claude mcp list | Tee-Object second.txt
@@ -170,7 +172,7 @@ jobs:
 
       - name: Run bootstrap under Git Bash
         shell: bash
-        run: plugins/repoql/scripts/bootstrap-rql.sh
+        run: plugins/repoql-codex/scripts/bootstrap-rql.sh
 
       - name: Verify rql.exe in the canonical location
         shell: pwsh
@@ -196,7 +198,7 @@ jobs:
       - name: Re-run takes the already-installed fast path
         shell: bash
         run: |
-          plugins/repoql/scripts/bootstrap-rql.sh
+          plugins/repoql-codex/scripts/bootstrap-rql.sh
           count=$(grep -c "installing from downloads.repoql.ai" "$HOME/.local/state/repoql/bootstrap.log")
           [ "$count" = "1" ]
 

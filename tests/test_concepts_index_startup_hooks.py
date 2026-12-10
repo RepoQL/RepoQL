@@ -77,12 +77,14 @@ class ConceptsIndexStartupHooksTests(unittest.TestCase):
                     self.assertEqual(context.count(POINTER), 1)
 
     def test_without_rql_the_index_still_follows_the_import(self):
-        # REPOQL_NO_BOOTSTRAP=1 (from hook_env) keeps the bootstrap from downloading anything.
         for implementation in IMPLEMENTATIONS:
             with self.subTest(implementation=implementation):
                 context = context_of(self.start(implementation, None, rql=False), 'SessionStart')
-                self.assertEqual(context.replace('README.md', 'readme.md').strip(), INDEX)
-                self.assertEqual(self.start(implementation, IMPORT + '\n', rql=False).stdout, '')
+                self.assertTrue(context.startswith('# RepoQL: rql is not installed'), context)
+                self.assertTrue(context.replace('README.md', 'readme.md').strip().endswith(INDEX), context)
+                imported = context_of(self.start(implementation, IMPORT + '\n', rql=False), 'SessionStart')
+                self.assertTrue(imported.startswith('# RepoQL: rql is not installed'), imported)
+                self.assertNotIn('Repository Concepts Index', imported)
 
 
 if __name__ == '__main__':
