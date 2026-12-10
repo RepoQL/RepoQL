@@ -1,4 +1,4 @@
-"""Verify the startup scripts say truthfully why rql is missing: another session is installing it, or the install could not run.
+"""Verify the Codex and Cursor startup scripts say truthfully why rql is missing: another session is installing it, or the install could not run.
 
 The hook runs on a PATH that holds neither rql nor a working curl, so no case here can download anything.
 """
@@ -12,13 +12,12 @@ import unittest
 
 from hook_support import BASH, IMPLEMENTATIONS, WINDOWS, argv, context_of, install_fake, run
 
-HARNESSES = ('repoql', 'repoql-codex', 'repoql-cursor')
+# The Claude Code plugin installs nothing; test_mcp_launcher_hooks.py covers what it says instead.
+HARNESSES = ('repoql-codex', 'repoql-cursor')
 # What the bash hooks call; curl is left out so each case decides whether it exists.
 TOOLS = ('awk', 'basename', 'bash', 'cat', 'cut', 'date', 'dirname', 'env', 'find', 'grep', 'head', 'mkdir', 'mktemp',
          'pkill', 'python3', 'rm', 'rmdir', 'sed', 'sh', 'sleep', 'sort', 'tail', 'tr', 'uname', 'wc')
 IN_PROGRESS = 'another session is installing the rql binary right now'
-# The Claude Code plugin's MCP launcher installs too, so an install still running there may be this session's own.
-IN_PROGRESS_BY = {'repoql': 'the rql binary is still downloading in the background'}
 FAILED = 'automatic install'
 FAKE_RQL = 'import sys\nsys.exit(1)\n'
 
@@ -61,13 +60,8 @@ class BootstrapOutcomeTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         if harness == 'repoql-cursor':
             return json.loads(result.stdout)['additional_context']
-        # What the Claude Code plugin tells the user, beside what it tells the model.
-        self.notice = json.loads(result.stdout).get('systemMessage')
         return context_of(result, 'SessionStart')
 
-    def installed_in(self, implementation):
-        # bash shortens the home directory the way the installer prints it; PowerShell names the directory in full.
-        return '~/.local/bin' if implementation == 'sh' else str(self.bin_dir)
 
     def each(self):
         for implementation in IMPLEMENTATIONS:
@@ -82,9 +76,7 @@ class BootstrapOutcomeTests(unittest.TestCase):
             (self.state / 'bootstrap.lock').mkdir(parents=True)
             context = self.start(implementation, harness, REPOQL_BOOTSTRAP_WAIT='0')
             self.assertIn('# RepoQL: host install in progress', context)
-            if harness == 'repoql':
-                self.assertIn('RepoQL is still downloading rql', self.notice)
-            self.assertIn(IN_PROGRESS_BY.get(harness, IN_PROGRESS), context)
+            self.assertIn(IN_PROGRESS, context)
             self.assertNotIn(FAILED, context)
             self.assertNotIn('manually', context)
             self.assertNotIn('downloads.repoql.ai', context)
@@ -111,8 +103,6 @@ class BootstrapOutcomeTests(unittest.TestCase):
                 self.bin_dir.mkdir()
             self.assertIn('# RepoQL: Repository Orientation', context)
             self.assertIn('rql was just installed', context)
-            if harness == 'repoql':
-                self.assertEqual(self.notice, f'RepoQL installed rql to {self.installed_in(implementation)}.')
             self.assertFalse(lock.exists())
 
     def test_a_state_directory_that_cannot_be_created_is_named_instead_of_a_log(self):
@@ -123,8 +113,6 @@ class BootstrapOutcomeTests(unittest.TestCase):
             context = self.start(implementation, harness, REPOQL_STATE_DIR=str(state))
             self.assertIn('# RepoQL: host not installed', context)
             self.assertIn(f'automatic install could not run: cannot create the state directory {state}', context)
-            if harness == 'repoql':
-                self.assertIn(f'RepoQL could not install rql: automatic install could not run: cannot create the state directory {state}. Install it manually', self.notice)
             self.assertNotIn('bootstrap.log', context)
             self.assertNotIn(IN_PROGRESS, context)
 
