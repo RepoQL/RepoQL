@@ -80,29 +80,30 @@ jobs:
         shell: bash
         run: rql --version
 
-  # The same bare container without ICU: rql is installed and found, and cannot start. The action must fail there, at
-  # its own check, and not hand the job an rql that aborts in the next step.
+  # The same bare root container without ICU: install-rql.sh detects the missing ICU library as root, installs it with
+  # the system package manager, and leaves rql working on PATH for later steps.
   container-without-icu:
     runs-on: ubuntu-latest
     container: ubuntu:24.04
     timeout-minutes: 15
     steps:
       - name: Install what the installer needs, and not ICU
-        run: apt-get update && apt-get install -y --no-install-recommends curl ca-certificates
+        run: |
+          apt-get update && apt-get install -y --no-install-recommends curl ca-certificates
+          if ldconfig -p | grep -q libicu; then echo "libicu is already installed, so this job would prove nothing"; exit 1; fi
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - id: setup
         uses: ./setup-rql
-        continue-on-error: true
 
-      - name: The action failed, and rql was on the PATH when it did
+      - name: A later step finds a working rql
         shell: bash
         env:
-          OUTCOME: ${{ steps.setup.outcome }}
+          INSTALLED: ${{ steps.setup.outputs.version }}
         run: |
-          test "$OUTCOME" = "failure"
-          command -v rql
+          test -n "$INSTALLED"
+          test "$(rql --version)" = "$INSTALLED"
 
   # An older release than the latest, so a pass cannot come from the default.
   pinned:

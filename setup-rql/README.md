@@ -14,7 +14,7 @@ steps:
   - run: rql explore "authentication" --uri-glob "src/**"
 ```
 
-It runs on Linux, macOS and Windows runners, hosted or your own. In a bare Linux container, install `curl`, `ca-certificates` and ICU first (`libicu74` on Ubuntu 24.04): `rql` does not start without ICU, and the action fails with that message.
+It runs on Linux, macOS and Windows runners, hosted or your own. In a bare Linux container, install `curl` and `ca-certificates` first. `rql` also needs the distribution's ICU library (`libicu74` on Ubuntu 24.04): when running as `root` the installer installs it automatically; as a non-root user, install it in the image or an earlier step.
 
 ## Running as your organisation
 
