@@ -1,7 +1,7 @@
 {
   "name": "repoql-uplink",
   "displayName": "RepoQL Uplink",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "Your organization's RepoQL uplinks from one remote connection — query shared code indexes with no local install.",
   "author": {
     "name": "Clanker Gear Limited",

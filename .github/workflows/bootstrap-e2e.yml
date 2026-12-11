@@ -22,6 +22,9 @@ on:
       - "plugins/repoql/.mcp.json"
       - ".github/workflows/bootstrap-e2e.yml"
 
+permissions:
+  contents: read
+
 jobs:
   unix:
     strategy:
@@ -31,7 +34,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Run bootstrap on a bare machine
         run: plugins/repoql-codex/scripts/bootstrap-rql.sh
@@ -60,14 +63,14 @@ jobs:
     env:
       ANTHROPIC_API_KEY: not-a-key-mcp-list-makes-no-api-call
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
 
       - name: Install Claude Code and the plugin from this checkout
         run: |
-          npm install -g @anthropic-ai/claude-code
+          npm install -g @anthropic-ai/claude-code@2.1.341
           claude --version
           claude plugin marketplace add "$PWD"
           claude plugin install repoql@repoql-plugins
@@ -116,15 +119,15 @@ jobs:
     env:
       ANTHROPIC_API_KEY: not-a-key-mcp-list-makes-no-api-call
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
 
       - name: Install Claude Code and the plugin from this checkout
         shell: pwsh
         run: |
-          npm install -g @anthropic-ai/claude-code
+          npm install -g @anthropic-ai/claude-code@2.1.341
           claude --version
           claude plugin marketplace add "$PWD"
           claude plugin install repoql@repoql-plugins
@@ -168,7 +171,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Run bootstrap under Git Bash
         shell: bash
@@ -220,7 +223,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: First session installs rql through the hook
         shell: powershell
