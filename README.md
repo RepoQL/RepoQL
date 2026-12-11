@@ -2,7 +2,7 @@
 
 Queryable code intelligence for AI coding agents.
 
-[Official website](https://repoql.com) · [Antigravity plugin](plugins/repoql-antigravity/README.md) · [Codex plugin](plugins/repoql-codex/README.md) · [Cursor plugin](plugins/repoql-cursor/README.md) · [Uplink plugin](plugins/repoql-uplink/README.md) · [OpenCode plugin](plugins/repoql-opencode/README.md)
+[Official website](https://repoql.com) · [Claude Code plugin](plugins/repoql/README.md) · [Antigravity plugin](plugins/repoql-antigravity/README.md) · [Codex plugin](plugins/repoql-codex/README.md) · [Cursor plugin](plugins/repoql-cursor/README.md) · [Uplink plugin](plugins/repoql-uplink/README.md) · [OpenCode plugin](plugins/repoql-opencode/README.md)
 
 ## Install
 
@@ -32,17 +32,19 @@ Only need your organization's shared indexes, with nothing installed locally? In
 
 **Any other agent, or standalone:**
 
-**macOS / Linux**
+**Homebrew (macOS / Linux)**
 
-By downloading and using RepoQL, you agree to the [Customer Terms and Software Licence](https://repoql.com/terms/2026-09-11/).
+```sh
+brew install repoql/tap/rql
+```
+
+**macOS / Linux**
 
 ```sh
 curl -fsSL https://downloads.repoql.ai/latest/install-rql.sh | bash
 ```
 
 **Windows (PowerShell)**
-
-By downloading and using RepoQL, you agree to the [Customer Terms and Software Licence](https://repoql.com/terms/2026-09-11/).
 
 ```powershell
 irm https://downloads.repoql.ai/latest/install-rql.ps1 | iex
@@ -52,8 +54,10 @@ Then `rql --version` to verify, and `rql install` to wire it into your AI agent.
 
 **GitHub Actions** — the [setup-rql action](setup-rql/README.md) installs `rql` and puts it on the PATH of the steps that follow:
 
-By downloading and using RepoQL, you agree to the [Customer Terms and Software Licence](https://repoql.com/terms/2026-09-11/).
-
 ```yaml
 - uses: RepoQL/RepoQL/setup-rql@v1
 ```
+
+## Security and data
+
+See [SECURITY.md](SECURITY.md) for vulnerability disclosure and managed-environment controls, [Your data](https://repoql.com/docs/your-data/), and the [Privacy policy](https://repoql.com/privacy/).

@@ -62,7 +62,7 @@ Registry flags worth knowing: `active` (a worker owns it), `dirty` (will be re-s
 
 ## Slow discovery on Windows: antivirus
 
-If first-time indexing or discovery is *very* slow on Windows — not stuck, not failing, just crawling — suspect the antivirus. Real-time scanners (usually **Windows Defender**) inspect every file RepoQL touches during discovery, which can dominate the wall-clock. The fix is to **exclude the workspace folder from real-time scanning**: Windows Security → Virus & threat protection → Manage settings → Exclusions → add the repo (or its `.repoql/` cache) folder. This is environmental, not a RepoQL bug — `indexing_stuck_candidates`/`graph_lock_stats` will look healthy because nothing is actually hung.
+If first-time indexing or discovery is *very* slow on Windows — not stuck, not failing, just crawling — suspect real-time antivirus scanning (such as **Windows Defender**), which inspects every file RepoQL touches during discovery and can dominate wall-clock time. On managed machines, check with IT or security before adding any scoped exclusion for `.repoql/cache/` (never disable real-time protection). This is environmental, not a RepoQL bug — `indexing_stuck_candidates`/`graph_lock_stats` will look healthy because nothing is actually hung.
 
 ## Coverage: did the content actually get parsed?
 

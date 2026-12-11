@@ -14,6 +14,7 @@ RepoQL indexes your repository into a graph database so Claude can feel the shap
 The plugin never downloads or installs anything. It runs the `rql` binary, which you install once, yourself or by asking Claude to. By downloading and using RepoQL, you agree to the [Customer Terms and Software Licence](https://repoql.com/terms/2026-09-11/).
 
 ```bash
+brew install repoql/tap/rql                                             # Homebrew (macOS / Linux)
 curl -fsSL https://downloads.repoql.ai/latest/install-rql.sh | bash      # macOS / Linux
 ```
 ```powershell
@@ -88,7 +89,7 @@ Vocabulary hints require a host and CLI with `rql vocabulary hints` support. Eac
 
 - **The MCP launcher** (`scripts/rql-mcp`, or `scripts/rql-mcp.cmd` on Windows) runs `rql mcp` from `~/.local/bin` or `%LOCALAPPDATA%\rql`. It never downloads or installs anything.
 - **The hooks** are shell scripts (PowerShell on Windows without Git Bash) that call the local `rql` binary and nothing else. The session-start hook runs `rql uplinks` to list the uplinks your account can reach; when you are signed in, `rql` answers that by contacting RepoQL's account service.
-- **The host display** reads the output of the local `rql monitor` command. It makes no network request.
+- **The host display** runs local `rql monitor` and `rql dashboard` (localhost only). When you are signed in, it also runs `rql uplinks` and `rql query --uplink` to show uplink status and sources, which contacts RepoQL's account and uplink services.
 
 ### What leaves your machine
 
