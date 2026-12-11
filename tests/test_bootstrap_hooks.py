@@ -1,4 +1,4 @@
-"""Verify the Codex and Cursor startup scripts say truthfully why rql is missing: another session is installing it, or the install could not run.
+"""Verify the Cursor startup script says truthfully why rql is missing: another session is installing it, or the install could not run.
 
 The hook runs on a PATH that holds neither rql nor a working curl, so no case here can download anything.
 """
@@ -12,8 +12,8 @@ import unittest
 
 from hook_support import BASH, IMPLEMENTATIONS, WINDOWS, argv, context_of, install_fake, run
 
-# The Claude Code plugin installs nothing; test_mcp_launcher_hooks.py covers what it says instead.
-HARNESSES = ('repoql-codex', 'repoql-cursor')
+# The Claude Code and Codex plugins install nothing; only Cursor still bootstraps.
+HARNESSES = ('repoql-cursor',)
 # What the bash hooks call; curl is left out so each case decides whether it exists.
 TOOLS = ('awk', 'basename', 'bash', 'cat', 'cut', 'date', 'dirname', 'env', 'find', 'grep', 'head', 'mkdir', 'mktemp',
          'pkill', 'python3', 'rm', 'rmdir', 'sed', 'sh', 'sleep', 'sort', 'tail', 'tr', 'uname', 'wc')

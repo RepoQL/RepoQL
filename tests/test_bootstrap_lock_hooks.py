@@ -1,4 +1,4 @@
-"""The Codex and Cursor bootstraps download rql once per machine, even where mkdir is not a mutex.
+"""The Cursor bootstrap downloads rql once per machine, even where mkdir is not a mutex.
 
 Each takes $state_dir/bootstrap.lock, the directory every plugin's bootstrap knows. On Ubuntu 26.04 the default
 mkdir is uutils, which checks and then creates, so two callers racing for a missing lock can both "create" it.
@@ -12,7 +12,7 @@ import unittest
 
 from hook_support import BASH, ROOT
 
-HARNESSES = ('repoql-codex', 'repoql-cursor')
+HARNESSES = ('repoql-cursor',)
 
 # The check-then-create mkdir of uutils: it refuses a directory that already exists, but two callers that both
 # look before either creates both succeed. The pause makes that race certain.

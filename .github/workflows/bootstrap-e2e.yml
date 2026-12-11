@@ -1,11 +1,11 @@
-# End-to-end proof of the binary bootstrap the Codex and Cursor plugins ship:
+# End-to-end proof of the binary bootstrap the Cursor plugin ships:
 # on a bare runner (no rql), running bootstrap-rql.sh alone must yield a working
 # binary in the canonical per-platform location — ~/.local/bin on macOS/Linux,
 # %LOCALAPPDATA%\rql plus a user PATH registry entry on Windows (where the hook
 # runs under Git Bash and delegates to the hosted PowerShell installer).
 #
-# The Claude Code plugin installs nothing; its jobs prove it downloads nothing
-# and connects once rql is installed by hand.
+# The Claude Code and Codex plugins install nothing; Claude Code's jobs prove it
+# downloads nothing and connects once rql is installed by hand.
 name: bootstrap-e2e
 
 on:
@@ -37,7 +37,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Run bootstrap on a bare machine
-        run: plugins/repoql-codex/scripts/bootstrap-rql.sh
+        run: plugins/repoql-cursor/scripts/bootstrap-rql.sh
 
       - name: Verify rql in the canonical location
         run: |
@@ -46,7 +46,7 @@ jobs:
 
       - name: Re-run takes the already-installed fast path
         run: |
-          plugins/repoql-codex/scripts/bootstrap-rql.sh
+          plugins/repoql-cursor/scripts/bootstrap-rql.sh
           grep -c "installing from downloads.repoql.ai" "$HOME/.local/state/repoql/bootstrap.log" | grep -qx 1
 
   # The claims the README makes: on a machine with no rql, the bundled MCP
@@ -175,7 +175,7 @@ jobs:
 
       - name: Run bootstrap under Git Bash
         shell: bash
-        run: plugins/repoql-codex/scripts/bootstrap-rql.sh
+        run: plugins/repoql-cursor/scripts/bootstrap-rql.sh
 
       - name: Verify rql.exe in the canonical location
         shell: pwsh
@@ -201,7 +201,7 @@ jobs:
       - name: Re-run takes the already-installed fast path
         shell: bash
         run: |
-          plugins/repoql-codex/scripts/bootstrap-rql.sh
+          plugins/repoql-cursor/scripts/bootstrap-rql.sh
           count=$(grep -c "installing from downloads.repoql.ai" "$HOME/.local/state/repoql/bootstrap.log")
           [ "$count" = "1" ]
 
