@@ -1,6 +1,6 @@
 ---
 name: troubleshooting-repoql
-description: "Diagnose and fix RepoQL issues. Use when a RepoQL tool call fails or errors, results seem wrong or incomplete, indexing or queries are slow, a directory isn't being indexed or isn't recognized as a workspace, an imported repo won't appear, semantic search or explain returns nothing, or the host is unresponsive."
+description: "Diagnose and fix RepoQL issues. Use when installing the RepoQL CLI, when rql is missing, or when a RepoQL tool call fails or errors, results seem wrong or incomplete, indexing or queries are slow, a directory isn't being indexed or isn't recognized as a workspace, an imported repo won't appear, semantic search or explain returns nothing, or the host is unresponsive."
 tags: ["skill", "diagnostics", "troubleshooting", "health", "errors", "slow", "embeddings", "host", "indexing", "mcp", "imports", "repoql"]
 ---
 
@@ -16,6 +16,24 @@ Connection  →  Host  →  Database  →  Indexing  →  Services
 This page is the router. It frontloads the few things you cannot derive, then points you at one granular reference per layer. The references live beside this file under `references/` — read them with your native file tools (they work even when RepoQL itself does not).
 
 ---
+
+## Help install the CLI
+
+Check `rql --version` in the user's shell. If it prints a version, continue with connection diagnostics. If the command is missing, show the command for their platform and explain that it downloads and runs the RepoQL installer. By downloading and using RepoQL, the user agrees to the [Customer Terms and Software Licence](https://repoql.com/terms/2026-09-11/).
+
+**macOS or Linux**
+
+```sh
+curl -fsSL https://downloads.repoql.ai/latest/install-rql.sh | bash
+```
+
+**Windows PowerShell**
+
+```powershell
+irm https://downloads.repoql.ai/latest/install-rql.ps1 | iex
+```
+
+After installation, verify `rql --version` in a fresh terminal and start a new Codex task. If the terminal finds the CLI but Codex still cannot launch it, restart the desktop app so it inherits the updated PATH.
 
 ## Know these first
 
