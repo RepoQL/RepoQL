@@ -122,7 +122,7 @@ read("file:///src/Auth.cs#symbol=ValidateToken => content", 800)
 
 ### Query a shared uplink
 
-Ask “Use our team uplink to find the service that owns authentication” or “Help set up an uplink on AWS.” The `using-uplinks` skill loads its full guidance from the installed `rql` version. That guidance covers discovering shared indexes, keeping remote reads on the chosen host, and setting up an uplink.
+Ask “Use our team uplink to find the service that owns authentication” or “Help set up an uplink on AWS.” The `using-uplinks` skill ships its full guidance in the plugin. That guidance covers discovering shared indexes, keeping remote reads on the chosen host, and setting up an uplink.
 
 ### SQL for computation
 

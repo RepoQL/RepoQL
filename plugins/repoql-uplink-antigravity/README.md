@@ -81,7 +81,7 @@ Teaches Antigravity to start with `uplinks()`, pass `uplink="<name>"` deliberate
 
 Two are written for this connection: **using-uplinks** (choosing a destination and routing each call) and **troubleshooting-repoql** (finding which layer a failure is in — sign-in, access, destination, host, or index — and who owns the fix).
 
-The other 11 are the portable RepoQL skills loaded from the uplink at the version its host runs: **effective-repoql**, **research**, **effective-markdown**, **findings**, **north-star**, **flow**, **system-design**, **plan**, **odad**, **mermaid-diagrams**, and **skill-builder**.
+The other 11 are the portable RepoQL skills, with their full text in this plugin: **effective-repoql**, **research**, **effective-markdown**, **findings**, **north-star**, **flow**, **system-design**, **plan**, **odad**, **mermaid-diagrams**, and **skill-builder**.
 
 ### 2 Subagents (`agents/`)
 
