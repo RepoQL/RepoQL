@@ -3,7 +3,8 @@
 Claude Code starts the bundled server from .mcp.json with the PATH it was launched with, so the launcher finds rql
 off PATH. With no rql it must download nothing: on macOS and Linux it holds the connection with no tools and
 instructions that say how to install rql, and hands the connection over when rql appears. The SessionStart hook
-says the same to the agent and the user. A fake curl on PATH records any attempt to download.
+says the same to the agent and the user. The Codex plugin's SessionStart hook also installs nothing. A fake curl
+on PATH records any attempt to download.
 """
 import json
 import os
@@ -158,7 +159,7 @@ class Launcher(Scratch):
 
 
 class SessionStart(Scratch):
-    def start(self, implementation):
+    def start(self, implementation, harness='repoql'):
         if WINDOWS:
             system32 = Path(os.environ['SystemRoot']) / 'System32'
             path = os.pathsep.join(map(str, [self.tools, system32, system32 / 'WindowsPowerShell' / 'v1.0']))
@@ -166,7 +167,7 @@ class SessionStart(Scratch):
             path = f'{self.tools}:/usr/bin:/bin'
         env = {**os.environ, 'HOME': str(self.home), 'PATH': path, 'PYTHONUTF8': '1',
                'LOCALAPPDATA': str(self.home / 'localappdata')}
-        result = run(argv(implementation, 'repoql', 'session-start'), {'cwd': str(self.home)}, env, self.home,
+        result = run(argv(implementation, harness, 'session-start'), {'cwd': str(self.home)}, env, self.home,
                      timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
         return context_of(result, 'SessionStart'), json.loads(result.stdout).get('systemMessage')
@@ -183,6 +184,14 @@ class SessionStart(Scratch):
                 if implementation == 'sh':
                     self.assertIn(f'{INSTALLER} | bash', context)
                 self.assertIn('which the plugin does not install', notice)
+                self.assert_nothing_downloaded()
+
+    def test_without_rql_the_codex_hook_points_at_the_install_guide_and_downloads_nothing(self):
+        for implementation in IMPLEMENTATIONS:
+            with self.subTest(implementation=implementation):
+                context, _ = self.start(implementation, 'repoql-codex')
+                self.assertIn('RepoQL CLI (rql) is missing from PATH', context)
+                self.assertIn('troubleshooting-repoql', context)
                 self.assert_nothing_downloaded()
 
 
