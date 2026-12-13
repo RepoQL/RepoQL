@@ -9,10 +9,9 @@ Enable "yep, that will work" before any code. Contain complexity — eliminate i
 
 ## Load
 
-Read the effective-markdown hard rules and the design guidance together, in full:
+This skill applies the effective-markdown skill, which ships beside it. Read these in full before you write, each path relative to this file:
 
-```
-repoql_read(uriGlob="help:///skills/effective-markdown/SKILL.md;help:///skills/effective-markdown/design/*.md => content", tokenBudget=12000)
-```
+- `../effective-markdown/SKILL.md`: the hard rules for every document
+- every file in `../effective-markdown/design/`: the guide for this document type, and its exemplars
 
-Then route your audience via the spine's "Who will read it?" section.
+Then choose your audience in that skill's "Who will read it?" section, and read the audience guide it names.

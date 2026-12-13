@@ -4,6 +4,9 @@ on:
   pull_request:
     paths:
       - "plugins/*/scripts/**"
+      - "plugins/*/skills/**"
+      - "clawdbot/skills/**"
+      - "scripts/**"
       - "plugins/*/hooks/hooks.json"
       - "plugins/repoql/skills/**"
       - "plugins/repoql/agents/**"
@@ -20,6 +23,9 @@ on:
     branches: [main]
     paths:
       - "plugins/*/scripts/**"
+      - "plugins/*/skills/**"
+      - "clawdbot/skills/**"
+      - "scripts/**"
       - "plugins/*/hooks/hooks.json"
       - "plugins/repoql/skills/**"
       - "plugins/repoql/agents/**"
@@ -50,6 +56,7 @@ jobs:
       - run: python3 -m unittest discover -s tests -p 'test_opencode_plugin.py'
       - run: python3 -m unittest discover -s tests -p 'test_antigravity_plugin.py'
       - run: python3 -m unittest discover -s tests -p 'test_uplink_antigravity_plugin.py'
+      - run: python3 -m unittest discover -s tests -p 'test_inlined_skills.py'
 
   # On Windows every hook runs as PowerShell, and the launcher cases start each
   # hook command under Windows PowerShell, PowerShell 7, Git Bash and cmd.exe.

@@ -9,10 +9,9 @@ Declare what great looks like — evaluable declarations, capabilities never imp
 
 ## Load
 
-Read the effective-markdown hard rules and the north-star guidance together, in full:
+This skill applies the effective-markdown skill, which ships beside it. Read these in full before you write, each path relative to this file:
 
-```
-read("help:///skills/effective-markdown/SKILL.md;help:///skills/effective-markdown/north-star/*.md => content", 10000)
-```
+- `../effective-markdown/SKILL.md`: the hard rules for every document
+- every file in `../effective-markdown/north-star/`: the guide for this document type, and its exemplars
 
-Then route your audience via the spine's "Who will read it?" section.
+Then choose your audience in that skill's "Who will read it?" section, and read the audience guide it names.

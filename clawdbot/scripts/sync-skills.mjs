@@ -46,14 +46,6 @@ const GLOBAL_RULES = [
 
 /** Rewrites that must each match in one file. */
 const FILE_RULES = {
-  "research/SKILL.md": [
-    {
-      name: "research subagent brief",
-      pattern: /Research subagents get `help:\/\/\/skills\/research\/subagent\.md` — or spawn the `researcher` agent, which carries the brief and a suitable model built in\./,
-      replace:
-        "When the user asks for parallel research, spawn one subagent per independent direction and tell each to read `help:///skills/research/subagent.md` in full (with `repoql_read`) before gathering evidence.",
-    },
-  ],
   "skill-builder/SKILL.md": [
     { name: "skill-builder audience", pattern: /Claude Code skills/, replace: "OpenClaw skills" },
   ],

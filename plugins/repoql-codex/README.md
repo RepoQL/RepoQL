@@ -88,7 +88,7 @@ Ask Codex naturally:
 
 The `effective-repoql` skill teaches Codex to explore broadly, resolve the repository's real vocabulary, and read only the slices needed for the answer.
 
-The `using-uplinks` skill loads its full guidance from the installed `rql` version. That guidance covers discovering shared indexes, keeping remote queries on the intended host, and preparing uplink infrastructure.
+The `using-uplinks` skill ships its full guidance in the plugin. That guidance covers discovering shared indexes, keeping remote queries on the intended host, and preparing uplink infrastructure.
 
 ## Platform-specific difference
 

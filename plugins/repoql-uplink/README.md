@@ -78,7 +78,7 @@ The connection is read-only. Importing repositories, capturing concepts, and hos
 
 Two are written for this connection. **using-uplinks** covers choosing a destination and routing each call. **troubleshooting-repoql** finds which layer a failure is in — sign-in, access, the uplink, its host, or its index — and who owns the fix.
 
-The rest are the same skills the `repoql` plugin ships, loaded from the uplink at the version its host runs: **effective-repoql**, **research**, **effective-markdown**, **findings**, **north-star**, **flow**, **system-design**, **plan**, **odad**, **mermaid-diagrams**, and **skill-builder**.
+The rest are the same skills the `repoql` plugin ships, with their full text in this plugin: **effective-repoql**, **research**, **effective-markdown**, **findings**, **north-star**, **flow**, **system-design**, **plan**, **odad**, **mermaid-diagrams**, and **skill-builder**.
 
 ### Agents
 
