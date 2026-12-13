@@ -17,6 +17,7 @@ POWERSHELL = shutil.which('powershell') if WINDOWS else shutil.which('pwsh')
 # Git Bash on Windows rewrites paths, so the bash scripts are held to their cases on macOS and Linux only.
 BASH = None if WINDOWS else shutil.which('bash')
 IMPLEMENTATIONS = [name for name, present in (('sh', BASH), ('ps1', POWERSHELL)) if present]
+FAKE_LAUNCHER = Path(__file__).resolve().parent / 'fake_launcher.py'
 POWERSHELL_FILE = [POWERSHELL, '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File']
 
 
@@ -32,12 +33,15 @@ def argv(implementation, harness, hook):
 def install_fake(bin_dir, name, source):
     """Put a Python program on a scratch PATH under a name bash and PowerShell both resolve."""
     bin_dir.mkdir(parents=True, exist_ok=True)
-    if not WINDOWS:
-        (bin_dir / name).write_text('#!/usr/bin/env python3\n' + source, encoding='utf-8')
-        (bin_dir / name).chmod(0o755)
-        return
     program = bin_dir / f'{name}.py'
     program.write_text(source, encoding='utf-8')
+    if not WINDOWS:
+        # The name links to one launcher this repository ships, and the launcher runs the source beside the
+        # name. A new executable per test would wait, on macOS, for the system to check it before its first
+        # start: about 0.2 s each, one at a time for the whole machine, which a busy machine turns into a timeout.
+        (bin_dir / name).unlink(missing_ok=True)
+        (bin_dir / name).symlink_to(FAKE_LAUNCHER)
+        return
     # PowerShell and a directly started process run the .exe, as they run the real rql.exe; Git Bash finds the
     # extensionless shell script. A batch file is only the fallback: cmd.exe ends an argument at its first line
     # break and drops every argument after it, which no .exe does.

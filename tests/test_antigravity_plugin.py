@@ -413,6 +413,7 @@ class AntigravityHookTests(unittest.TestCase):
         # rql-mcp without rql prints install instructions to stderr, leaves stdout clean, and never invokes curl.
         mcp_missing = subprocess.run(
             [BASH, str(SCRIPTS / 'rql-mcp')],
+            stdin=subprocess.DEVNULL,
             text=True,
             encoding='utf-8',
             capture_output=True,
@@ -428,6 +429,7 @@ class AntigravityHookTests(unittest.TestCase):
         # rql-mcp with rql installed in ~/.local/bin execs `rql mcp` directly.
         mcp_present = subprocess.run(
             [BASH, str(SCRIPTS / 'rql-mcp'), '--stdio'],
+            stdin=subprocess.DEVNULL,
             text=True,
             encoding='utf-8',
             capture_output=True,
