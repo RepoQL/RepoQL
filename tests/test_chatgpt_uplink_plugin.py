@@ -92,7 +92,7 @@ class Manifest(unittest.TestCase):
                     box = re.search(r'viewBox="0 0 (\d+) (\d+)"', path.read_text(encoding='utf-8'))
                     width, height = int(box.group(1)), int(box.group(2))
                 self.assertEqual(width, height)
-                self.assertGreaterEqual(width, 48 if path.suffix == '.png' else 1)
+                self.assertGreaterEqual(width, 48)
                 self.assertLessEqual(width, 4096)
 
 
@@ -145,13 +145,20 @@ class Review(unittest.TestCase):
         for case in cases['positive']:
             with self.subTest(prompt=case['prompt']):
                 self.assertTrue(case['description'] and case['expected_behavior'])
-                self.assertTrue(case['tools_triggered'])
-                self.assertLessEqual(set(case['tools_triggered']), TOOLS)
+                self.assertIsInstance(case['tools_triggered'], str)
+                names = {name.strip() for name in case['tools_triggered'].split(',')}
+                self.assertLessEqual(names, TOOLS)
         for case in cases['negative']:
             with self.subTest(prompt=case['prompt']):
                 self.assertTrue(case['description'] and case['prompt'])
         prompts = [case['prompt'] for case in cases['positive'] + cases['negative']]
         self.assertEqual(len(set(prompts)), len(prompts))
+
+    def test_package_does_not_promise_a_sign_in_default(self):
+        paths = [PLUGIN / 'plugin.json', PLUGIN / 'README.md', *(PLUGIN / 'skills').glob('*/SKILL.md')]
+        for path in paths:
+            with self.subTest(file=path.name):
+                self.assertNotRegex(path.read_text(encoding='utf-8'), r'(?i)\b(default uplink|sign-in default|default chosen at sign-in)\b')
 
     def test_declares_no_commerce(self):
         self.assertIs(OPENAI['review']['commerce'], False)

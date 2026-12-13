@@ -15,7 +15,7 @@ An uplink is an index, not a repository. One uplink holds many repositories.
 uplinks()
 ```
 
-The result names the organization, the default chosen at sign-in, and each accessible uplink with `connected` or `offline`. Use the names exactly as returned.
+The result names the signed-in member, organization and accessible uplinks. It shows which are connected or offline and lists source globs when available. Use the names exactly as returned.
 
 Then find what the chosen uplink holds, and scope by the addresses it returns:
 
@@ -28,9 +28,9 @@ explore(uriGlob="github://acme/api/**", keywords="authentication", question="Whe
 
 ## Route every call deliberately
 
-- Omit `uplink` to use the sign-in default. With no default, the call fails and says so.
-- Pass `uplink` to send one call elsewhere. It changes that call only; nothing is remembered.
-- Keep the same `uplink` on follow-up calls. Concurrent calls do not affect each other.
+- With exactly one accessible uplink, you can omit `uplink`. The gateway selects it automatically.
+- With several accessible uplinks, pass the chosen name as `uplink` on every call, even if only one is online. Each call is independent.
+- With no accessible uplinks, check the organization and ask its admin for access.
 - One call searches one uplink. Comparing two uplinks takes one call to each; keep the uplink and repository attached to each result when you combine them.
 - Ask the user when the intended uplink is unclear. Do not guess between indexes.
 

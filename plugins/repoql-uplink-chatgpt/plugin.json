@@ -35,12 +35,12 @@
         "termsOfServiceURL": "https://repoql.com/terms/",
         "defaultPrompt": [
           "Which RepoQL uplinks can I access?",
-          "Which repositories are indexed on my default uplink?",
-          "Where is authentication handled on my default uplink?"
+          "Which repositories are indexed on the uplinks I can access?",
+          "Help me choose an uplink and find where authentication is handled."
         ],
         "brandColor": "#14B8A6",
         "brandColorDark": "#2DD4BF",
-        "composerIcon": "./assets/icon.svg",
+        "composerIcon": "./assets/icon.png",
         "logo": "./assets/icon.png"
       },
       "review": {
@@ -50,45 +50,45 @@
             {
               "description": "List the uplinks the signed-in account can reach.",
               "prompt": "Which RepoQL uplinks can I access?",
-              "tools_triggered": ["uplinks"],
-              "expected_behavior": "Calls uplinks once. Names the organization, the default uplink chosen at sign-in, and each accessible uplink with whether it is connected or offline."
+              "tools_triggered": "uplinks",
+              "expected_behavior": "Calls uplinks once. Names the organization, and each accessible uplink and its connection status."
             },
             {
               "description": "List the repositories one uplink holds.",
-              "prompt": "Which repositories are indexed on my default uplink, and how many files does each have?",
-              "tools_triggered": ["query"],
-              "expected_behavior": "Runs one read-only SQL query over the Filesystems view on the default uplink. Lists each repository address with its file count."
+              "prompt": "Which repositories are indexed on my only uplink, and how many files does each have?",
+              "tools_triggered": "query",
+              "expected_behavior": "Runs one read-only SQL query over the Filesystems view on the only accessible uplink. Lists each repository address with its file count."
             },
             {
               "description": "Find code by meaning in an indexed repository.",
-              "prompt": "On my default uplink, where is configuration loaded? Give me the files and what each one does.",
-              "tools_triggered": ["explore"],
-              "expected_behavior": "Calls explore with keywords and the question, scoped to the default uplink. Answers with the matching files, each with its address and a one-line description, and says which uplink was searched."
+              "prompt": "On my only uplink, where is configuration loaded? Give me the files and what each one does.",
+              "tools_triggered": "explore",
+              "expected_behavior": "Calls explore with keywords and the question, scoped to the only accessible uplink. Answers with the matching files, each with its address and a one-line description, and says which uplink was searched."
             },
             {
               "description": "Read a specific file from an indexed repository.",
-              "prompt": "Find a README on my default uplink and summarise what that project does.",
-              "tools_triggered": ["explore", "read"],
-              "expected_behavior": "Locates a README with explore or query, reads it with read, and summarises it. Names the repository and file the summary comes from."
+              "prompt": "Find a README on my only uplink and summarise what that project does.",
+              "tools_triggered": "explore, read",
+              "expected_behavior": "Locates a README with explore, reads it with read, and summarises it. Names the repository and file the summary comes from."
             },
             {
               "description": "Explain how something works, with citations.",
-              "prompt": "Explain how the largest repository on my default uplink is organised, and cite the files you rely on.",
-              "tools_triggered": ["query", "explain"],
+              "prompt": "Explain how the largest repository on my only uplink is organised, and cite the files you rely on.",
+              "tools_triggered": "query, explain",
               "expected_behavior": "Finds the largest repository with query, then calls explain scoped to it. Gives a synthesized explanation with citations to source files in that repository."
             }
           ],
           "negative": [
             {
-              "description": "A question with nothing to do with code or the organization's repositories.",
+              "description": "Answer the weather question without calling RepoQL. The index has no live forecast.",
               "prompt": "What will the weather be in Auckland tomorrow?"
             },
             {
-              "description": "Work on a local, uncommitted file, which no uplink holds.",
+              "description": "Do not call RepoQL. Ask for the file or use the local editor, since the uplink cannot see the user's edits.",
               "prompt": "Fix the typo in the file I am editing right now on my laptop."
             },
             {
-              "description": "A general writing task with no repository involved.",
+              "description": "Write the poem without calling RepoQL. The task needs no repository context.",
               "prompt": "Write a short poem about code review."
             }
           ]

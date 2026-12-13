@@ -38,7 +38,7 @@ Your job is to find the layer, say what you observed, and name the owner. Do not
 uplinks()
 ```
 
-One call separates three layers. If it fails, the fault is Connection or Access. If it succeeds, it names the organization, the sign-in default, and each accessible uplink as `connected` or `offline` — which settles Destination. Use the names exactly as returned.
+One call separates three layers. If it fails, the fault is Connection or Access. If it succeeds, it names the organization, and each accessible uplink as `connected` or `offline` — which settles Destination. Use the names exactly as returned.
 
 ### 3. Split your input from the infrastructure
 
@@ -74,7 +74,7 @@ Start at the first move. Escalate only if it does not explain the symptom.
 | "This connection is no longer authorized. Sign in again." | Access | The user signs in again, the same way as above | If it repeats, access was revoked — the admin restores it |
 | "Uplink access could not be verified. Retry shortly." or a 503 | Access | Retry once after a short wait | The membership check is temporarily unavailable; the sign-in is still good |
 | `uplinks()` lists nothing, or an expected uplink is missing | Access | Check the organization in the result | Wrong organization → sign in again and choose it. Right organization → the admin grants access |
-| "No default uplink was selected at sign-in" | Destination | `uplinks()`, then pass `uplink="<name>"` | To set a default, the user signs in again |
+| "Choose an uplink and pass it as uplink." | Destination | Use the list in the error. Ask the user which uplink they mean if unclear | Pass `uplink="<name>"` on each call. Only a single accessible uplink is selected automatically. For an empty list, check access |
 | "Unknown uplink" | Destination | `uplinks()`; use a returned name | A name from another organization needs a new sign-in |
 | An uplink is `offline`, or a call says it is unreachable | Destination | Report the uplink by name | Its operator restores it; signing in again does not |
 | A tool is unsupported, or a parameter is unrecognized, on one uplink | Host | That uplink's host runs an older RepoQL than this connection expects | Its operator updates it. `query` often still works there |

@@ -14,7 +14,7 @@ This folder is the package submitted to OpenAI's plugin directory. It uses the p
 | `mcp.json` | One remote MCP server, `https://mcp.repoql.com/uplink`, with OAuth sign-in through `login.repoql.ai` |
 | `skills/using-uplinks/` | How to choose an uplink and which tool answers which question. It is also the onboarding skill |
 | `skills/troubleshooting-repoql/` | How to find which layer a failure belongs to, and who fixes it |
-| `assets/` | The icon, as SVG and as a 512 px PNG |
+| `assets/` | A 512 px PNG for the listing and composer |
 
 The package has no hooks, no scripts and no local server. Every skill ships its full text.
 
@@ -41,7 +41,7 @@ Upload it at <https://platform.openai.com/plugins>. `tests/test_chatgpt_uplink_p
 These are entered in OpenAI's dashboard or served by us. None of them belongs in the ZIP.
 
 - **Domain verification.** The dashboard gives a token. `https://mcp.repoql.com/.well-known/openai-apps-challenge` must return it as plain text.
-- **Reviewer account.** A RepoQL account that signs in with no extra step, in an organization with a connected uplink that holds sample repositories. The five positive test cases in `plugin.json` are written against "my default uplink", so that account needs a default uplink.
+- **Reviewer account.** Use an account that signs in without an extra step and can access exactly one uplink. Keep that uplink connected and populate it with sample repositories that include a README and configuration code.
 - **Demo recording.** A video walkthrough, at a link the reviewer can open.
 - **Category.** `plugin.json` says `Developer Tools`. Change it if the dashboard's list names it differently.
 
