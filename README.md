@@ -34,12 +34,6 @@ Only need your organization's shared indexes, with nothing installed locally? In
 
 **Any other agent, or standalone:**
 
-**Homebrew (macOS / Linux)**
-
-```sh
-brew install repoql/tap/rql
-```
-
 **macOS / Linux**
 
 ```sh
