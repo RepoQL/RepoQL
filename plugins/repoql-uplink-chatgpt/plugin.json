@@ -1,0 +1,102 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "repoql-uplink",
+  "version": "1.0.0",
+  "description": "Search, read and compare code across your organization's hosted RepoQL indexes, from one remote connection.",
+  "author": {
+    "name": "Clanker Gear Limited",
+    "url": "https://repoql.com"
+  },
+  "homepage": "https://repoql.com",
+  "repository": "https://github.com/RepoQL/RepoQL",
+  "license": "MIT",
+  "keywords": [
+    "code-intelligence",
+    "code-search",
+    "repository",
+    "uplink",
+    "semantic-search"
+  ],
+  "extensions": {
+    "com.openai": {
+      "onboardingSkill": "./skills/using-uplinks/SKILL.md",
+      "interface": {
+        "displayName": "RepoQL Uplink",
+        "shortDescription": "Search shared RepoQL indexes",
+        "longDescription": "RepoQL Uplink answers questions about your organization's code from the RepoQL indexes it hosts, called uplinks.\n\nWhat it does: lists the uplinks your account can reach and the repositories each one holds; finds code by meaning or by name; reads a file, a symbol or a line range; runs read-only SQL over files, symbols and the relationships between them; and explains how something works, with citations to the source.\n\nWho it is for: developers and teams whose organization hosts a RepoQL uplink. You sign in with your RepoQL account, and you see only the uplinks that account can access.\n\nLimits: it is read-only. It reads code that has been pushed and indexed on an uplink, so it cannot see uncommitted work or files on your device, and a recent push may still be indexing. It cannot import repositories, change code or change an uplink's settings.",
+        "developerName": "Clanker Gear Limited",
+        "category": "Developer Tools",
+        "capabilities": [
+          "Read"
+        ],
+        "websiteURL": "https://repoql.com",
+        "supportURL": "https://github.com/RepoQL/RepoQL/issues",
+        "privacyPolicyURL": "https://repoql.com/privacy/",
+        "termsOfServiceURL": "https://repoql.com/terms/",
+        "defaultPrompt": [
+          "Which RepoQL uplinks can I access?",
+          "Which repositories are indexed on my default uplink?",
+          "Where is authentication handled on my default uplink?"
+        ],
+        "brandColor": "#14B8A6",
+        "brandColorDark": "#2DD4BF",
+        "composerIcon": "./assets/icon.svg",
+        "logo": "./assets/icon.png"
+      },
+      "review": {
+        "commerce": false,
+        "test_cases": {
+          "positive": [
+            {
+              "description": "List the uplinks the signed-in account can reach.",
+              "prompt": "Which RepoQL uplinks can I access?",
+              "tools_triggered": ["uplinks"],
+              "expected_behavior": "Calls uplinks once. Names the organization, the default uplink chosen at sign-in, and each accessible uplink with whether it is connected or offline."
+            },
+            {
+              "description": "List the repositories one uplink holds.",
+              "prompt": "Which repositories are indexed on my default uplink, and how many files does each have?",
+              "tools_triggered": ["query"],
+              "expected_behavior": "Runs one read-only SQL query over the Filesystems view on the default uplink. Lists each repository address with its file count."
+            },
+            {
+              "description": "Find code by meaning in an indexed repository.",
+              "prompt": "On my default uplink, where is configuration loaded? Give me the files and what each one does.",
+              "tools_triggered": ["explore"],
+              "expected_behavior": "Calls explore with keywords and the question, scoped to the default uplink. Answers with the matching files, each with its address and a one-line description, and says which uplink was searched."
+            },
+            {
+              "description": "Read a specific file from an indexed repository.",
+              "prompt": "Find a README on my default uplink and summarise what that project does.",
+              "tools_triggered": ["explore", "read"],
+              "expected_behavior": "Locates a README with explore or query, reads it with read, and summarises it. Names the repository and file the summary comes from."
+            },
+            {
+              "description": "Explain how something works, with citations.",
+              "prompt": "Explain how the largest repository on my default uplink is organised, and cite the files you rely on.",
+              "tools_triggered": ["query", "explain"],
+              "expected_behavior": "Finds the largest repository with query, then calls explain scoped to it. Gives a synthesized explanation with citations to source files in that repository."
+            }
+          ],
+          "negative": [
+            {
+              "description": "A question with nothing to do with code or the organization's repositories.",
+              "prompt": "What will the weather be in Auckland tomorrow?"
+            },
+            {
+              "description": "Work on a local, uncommitted file, which no uplink holds.",
+              "prompt": "Fix the typo in the file I am editing right now on my laptop."
+            },
+            {
+              "description": "A general writing task with no repository involved.",
+              "prompt": "Write a short poem about code review."
+            }
+          ]
+        }
+      },
+      "publication": {
+        "release_notes": "First release. Lists your organization's RepoQL uplinks and searches, reads, queries and explains the code they index. Read-only."
+      }
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "repoql-uplink": {
+      "type": "streamable-http",
+      "url": "https://mcp.repoql.com/uplink",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationServerBase": "https://login.repoql.ai",
+            "authorizationUrl": "https://login.repoql.ai/oauth2/authorize",
+            "tokenUrl": "https://login.repoql.ai/oauth2/token",
+            "registrationUrl": "https://login.repoql.ai/oauth2/register",
+            "resource": "https://mcp.repoql.com/uplink",
+            "client": {
+              "mode": "dcr"
+            }
+          }
+        }
+      }
+    }
+  }
+}
