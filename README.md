@@ -10,6 +10,8 @@ Ask **“What happens to a user’s CLI tokens when they sign out?”** In [this
 
 The [local engine is free](https://repoql.com/pricing/#free-plan) and works without an account. [Cloud features](https://repoql.com/docs/your-data/) send selected content for processing.
 
+[Compare code search tools on three eShop questions](docs/compare-code-search.md)
+
 [Guide for agents](https://repoql.com/llms.txt) · [Setup instructions for agents](https://repoql.com/start/llms.txt)
 
 [Official website](https://repoql.com) · [Claude Code plugin](plugins/repoql/README.md) · [Antigravity plugin](plugins/repoql-antigravity/README.md) · [Codex plugin](plugins/repoql-codex/README.md) · [Cursor plugin](plugins/repoql-cursor/README.md) · [Uplink plugin](plugins/repoql-uplink/README.md) · [OpenCode plugin](plugins/repoql-opencode/README.md)
