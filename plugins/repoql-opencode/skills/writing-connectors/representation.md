@@ -259,7 +259,9 @@ description: "When a change looks unnecessary, the original ticket often records
 Start with the issue linked from the change. Check later comments for a correction or a workaround before treating the opening report as current.
 ```
 
-The startup hook shows that one line beside the first import of the scheme. Write it for someone deciding **where to look**, in at most 240 visible characters. Put the explanation in the body. The full page is available at `help:///connectors/installed/tracker/tracker.concept.md`. A missing or unsuitable description leaves the listing alone.
+The installer shows the exact line alongside the other permissions. Once approved, it appears beside the first import of the scheme at session start. Changing the line asks for approval again. Editing the body alone does not.
+
+Write the line for someone deciding **where to look**, in at most 240 visible characters. Put the explanation in the body. The full page is available at `help:///connectors/installed/tracker/tracker.concept.md`. A missing or unsuitable description leaves the listing alone.
 
 This is the connector's one universal concept. It comes from the installed package. It needs no manifest field, `AGENTS.md` or `CLAUDE.md` entry. Keep facts about this particular team, account or record in the import. Even a file with the same name written by `render` cannot introduce the connector.
 

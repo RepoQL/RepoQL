@@ -93,7 +93,7 @@ IMPORTS = {
     'listed-before-rename': LISTED,
     'listed-with-concepts': [
         *(line for line in LISTED if not line.startswith('workos:')),
-        'workos://prod (connector) - [workos author, unverified] Trace changes to an identity.',
+        'workos://prod (connector) - Trace changes to an identity.',
         'workos://test (connector)',
     ],
     'legacy': ['github://acme/billing\ngithub://acme/widgets\n' + INVITATION],
