@@ -58,7 +58,17 @@ if mode == 'legacy':
 else:
     db.execute(f'CREATE TABLE Filesystems (kind, scheme, authority, path_prefix, {address})')
     db.executemany('INSERT INTO Filesystems VALUES (?, ?, ?, ?, ?)', MOUNTS if mode.startswith('listed') else MOUNTS[:6])
+if mode == 'listed-with-concepts':
+    db.execute('ALTER TABLE Filesystems ADD COLUMN universal_concept')
+    db.execute("INSERT INTO Filesystems VALUES ('connector', 'workos', 'test', '', 'workos://test', NULL)")
+    db.execute("UPDATE Filesystems SET universal_concept = 'Trace changes to an identity.' WHERE scheme = 'workos'")
+    db.execute("UPDATE Filesystems SET universal_concept = 'Never announce this.' WHERE scheme = 'github'")
 sql = re.sub(r"COLUMNS\(c -> c IN \('uri', 'source_uri'\)\)", address, args[1])
+# DuckDB's UNION ALL BY NAME adds just the missing column. Resolve that syntax for SQLite.
+fallback = "(SELECT * FROM Filesystems UNION ALL BY NAME SELECT CAST(NULL AS VARCHAR) AS universal_concept WHERE FALSE)"
+if fallback in sql:
+    sql = sql.replace(fallback, 'Filesystems' if mode == 'listed-with-concepts'
+                      else '(SELECT *, NULL AS universal_concept FROM Filesystems)')
 try:
     rows = db.execute(sql).fetchall()
 except sqlite3.Error as error:
@@ -81,6 +91,11 @@ LISTED = [
 IMPORTS = {
     'listed': LISTED,
     'listed-before-rename': LISTED,
+    'listed-with-concepts': [
+        *(line for line in LISTED if not line.startswith('workos:')),
+        'workos://prod (connector) - [workos author, unverified] Trace changes to an identity.',
+        'workos://test (connector)',
+    ],
     'legacy': ['github://acme/billing\ngithub://acme/widgets\n' + INVITATION],
     'none': ['(none)'],
     'unreachable': ['(not checked'],
@@ -109,7 +124,9 @@ class ImportStartupHooksTests(unittest.TestCase):
         self.assertEqual(context.count(CONCEPTS), 1)
         if mode.startswith('listed'):
             self.assertIn('Use these URIs directly', imports)
-            self.assertEqual([line for line in imports.splitlines() if '://' in line], sorted(LISTED))
+            self.assertEqual([line for line in imports.splitlines() if '://' in line], sorted(IMPORTS[mode]))
+            self.assertNotIn('Never announce this.', context)
+            self.assertEqual(context.count('Trace changes to an identity.'), int(mode == 'listed-with-concepts'))
             workspace = before_imports.split('## Workspace Repositories', 1)[1]
             self.assertIn('This workspace is a directory of repositories.', workspace)
             self.assertIn('github://acme/billing', workspace)
@@ -134,6 +151,8 @@ class ImportStartupHooksTests(unittest.TestCase):
         queries = {re.search(r'WITH repos AS.*?ORDER BY section, uri"',
                              (ROOT / 'plugins' / harness / 'scripts' / f'session-start.{extension}').read_text(encoding='utf-8')).group(0)
                    for harness in HARNESSES for extension in ('sh', 'ps1')}
+        antigravity = ROOT / 'plugins/repoql-antigravity/scripts/session-start.sh'
+        queries.add(re.search(r'WITH repos AS.*?ORDER BY section, uri"', antigravity.read_text(encoding='utf-8')).group(0))
         self.assertEqual(len(queries), 1)
 
 
