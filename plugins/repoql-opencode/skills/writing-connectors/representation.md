@@ -187,7 +187,7 @@ In `render`, give `files.writeParquet` a workspace path ending in `.parquet`, a 
 
 Choose 1 to 256 names, unique ignoring case. `_source_file` and `filename` are reserved. Each row must supply every cell. Split the table before one million cells or 64 MiB of encoded input or output per file. Leave room in the sandbox for both your rows and their JSON representation. The ordinary workspace limits and publish rules apply.
 
-Read [`parquet_data`](../../schema/functions/table/parquet-data.md) with a RepoQL URI. The reader adds `_source_file` so you can trace a row across files. In `sql/log.sql`, derive the URI from the argument so registration can succeed before the first render.
+Pass a RepoQL URI to `parquet_data` (see `help:///schema/functions/table/parquet-data.md`). The reader adds `_source_file` so you can trace a row across files. In `sql/log.sql`, derive the URI from the argument so registration can succeed before the first render.
 
 ```sql
 macro (build_id) table
