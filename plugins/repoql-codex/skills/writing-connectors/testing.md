@@ -135,7 +135,7 @@ A request is what the handler passes, matched with the members of each object in
 |-----------------|-----------|
 | `rows` | Each `"collection/key"` holds the stated `value` and `time`, or is `{ "absent": true }` |
 | `collections` | Each named collection holds this many rows |
-| `paths` | Each file has the stated `text`, `origin` and `time`, contains each of `contains`, or is `{ "absent": true }` |
+| `paths` | Give `text`, `origin`, `time` or `contains` for a file, or use `{ "exists": true }` or `{ "absent": true }` alone. For binary formats such as Parquet, check the decoded data in an exported workspace |
 | `written`, `changed`, `leftAlone`, `removed` | The counts of files the generation's renders published |
 | `failed` | `true` when a call must fail. The generation then checks that nothing of the failed call was committed |
 | `concepts`, `terms` | How many concepts and terms `render` stated |
