@@ -148,9 +148,10 @@ class AntigravityManifestTests(unittest.TestCase):
 
     def test_assets_and_license_match_exemplar(self):
         self.assertEqual((PLUGIN / 'LICENSE').read_bytes(), (EXEMPLAR / 'LICENSE').read_bytes())
-        for name in ('icon.svg', 'icon.png'):
+        # The Claude directory reads the exemplar's PNG from .claude-plugin; its SVG stays in assets.
+        for name, exemplar in (('icon.svg', 'assets/icon.svg'), ('icon.png', '.claude-plugin/icon.png')):
             with self.subTest(asset=name):
-                self.assertEqual((PLUGIN / 'assets' / name).read_bytes(), (EXEMPLAR / 'assets' / name).read_bytes())
+                self.assertEqual((PLUGIN / 'assets' / name).read_bytes(), (EXEMPLAR / exemplar).read_bytes())
 
     def test_mcp_config_launches_bundled_rql_mcp(self):
         config = json.loads((PLUGIN / 'mcp_config.json').read_text(encoding='utf-8'))

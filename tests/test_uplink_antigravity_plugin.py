@@ -74,11 +74,12 @@ class AntigravityUplinkPluginTests(unittest.TestCase):
 
     def test_assets_and_license_match_uplink_exemplar(self):
         self.assertEqual((PLUGIN / 'LICENSE').read_bytes(), (UPLINK_EXEMPLAR / 'LICENSE').read_bytes())
-        for name in ('icon.svg', 'icon.png'):
+        # The Claude directory reads the exemplar's PNG from .claude-plugin; its SVG stays in assets.
+        for name, exemplar in (('icon.svg', 'assets/icon.svg'), ('icon.png', '.claude-plugin/icon.png')):
             with self.subTest(asset=name):
                 self.assertEqual(
                     (PLUGIN / 'assets' / name).read_bytes(),
-                    (UPLINK_EXEMPLAR / 'assets' / name).read_bytes(),
+                    (UPLINK_EXEMPLAR / exemplar).read_bytes(),
                 )
 
     def test_rules_agents_md_is_plain_markdown_and_teaches_remote_uplink_workflow(self):
