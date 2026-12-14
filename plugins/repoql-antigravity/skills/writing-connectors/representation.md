@@ -1,6 +1,6 @@
 ---
 description: How a connector represents its records for the tools that read them — an RQL object per core entity, built with rqlObject, with its parts as nodes, its links as references and its judgments as annotations, where each fact lives so that nothing grows with the data, Markdown, CSV and JSON for bulk, links by canonical address, memory as terms and concepts, views and macros under sql/, and functions for what is live.
-tags: [connectors, representation, files, rqlobject, rqlObject, builder, nodes, annotations, relationships, references, growing list, one to many, limits, structure, key, markdown, csv, json, frontmatter, facts, headline, origin, kind, media type, links, canonical address, join, memory, concepts, vocabulary, terms, views, macros, sql, connector_sql, functions, overview, warnings]
+tags: [connectors, representation, files, rqlobject, rqlObject, builder, nodes, annotations, relationships, references, growing list, one to many, limits, structure, key, markdown, csv, parquet, writeParquet, parquet_data, json, frontmatter, facts, headline, origin, kind, media type, links, canonical address, join, memory, concepts, vocabulary, terms, views, macros, sql, connector_sql, functions, overview, warnings]
 ---
 
 # Representation
@@ -29,6 +29,7 @@ An object is the only way to reach RepoQL's whole surface. Its kind is a type ev
 |--------|-------|--------------|
 | RQL object, `.rqlobject` | A core entity: its state, its parts, its relationships, its judgments | `rqlObject(kind, headline)` |
 | Markdown, `.md` | Prose a person reads whole: a postmortem, a thread, a runbook. An overview or index | Text, with `markdown` for outside text |
+| Parquet, `.parquet` | Large tables and raw logs read by SQL | Typed columns, Zstandard compression, no searchable body |
 | CSV, `.csv` | Rows a reader scans or sums: a timeline, a ledger | Text, one header row |
 | JSON, `.json` | A document whose shape is the point: an API payload, a configuration | `JSON.stringify` |
 
@@ -170,6 +171,33 @@ What is valid but obviously wrong is written, and listed as a warning for its pa
 - **Write an overview**, such as `overview.md`, that says what the import holds and how complete it is, with a form for before the first full pass completes.
 - **Name every way in, in the overview.** A reader takes the first way it is shown and seldom looks for another: an overview that ends each section with a query sends every reader to SQL, and one that lists only folders hides the views. Name the folders worth searching by meaning, with what each holds. Say how one part of a record is addressed, such as `incidents/INC-7.rqlobject#symbol=timeline`. Name each view and macro with the question it answers, and say where its page is: the host writes one for each from its description, at `help:///schema/views/<name>.md` for a view and `help:///schema/functions/table/<name>.md` for a table macro, with each underscore of the name written as a hyphen.
 
+### Publishing a table
+
+A build with a hundred thousand log lines might have just one error worth finding by meaning. Put the error and the build identity on the build object. Give it the address of the table so a reader can recover the lines around that error.
+
+```ts
+const columns = { line: 'bigint', message: 'varchar', elapsed: 'double', failed: 'boolean' } as const;
+this.files.writeParquet('logs/42.parquet', columns, [
+  [1, 'Build started', null, false],
+  [2, 'Could not open the cache', 0.125, true],
+], { time: build.finished });
+```
+
+In `render`, give `files.writeParquet` a workspace path ending in `.parquet`, a column map, rows in `Object.entries(columns)` order and optional `origin` and `time`. The four types above take safe integer numbers, strings, finite numbers and booleans respectively. Every column accepts explicit `null`. An empty row array still writes the schema. Use `varchar` for an identifier outside JavaScript's safe integer range.
+
+Choose 1 to 256 names, unique ignoring case. `_source_file` and `filename` are reserved. Each row must supply every cell. Split the table before one million cells or 64 MiB of encoded input or output per file. Leave room in the sandbox for both your rows and their JSON representation. The ordinary workspace limits and publish rules apply.
+
+Read [`parquet_data`](../../schema/functions/table/parquet-data.md) with a RepoQL URI. The reader adds `_source_file` so you can trace a row across files. In `sql/log.sql`, derive the URI from the argument so registration can succeed before the first render.
+
+```sql
+macro (build_id) table
+SELECT line, message, elapsed, failed, _source_file
+FROM parquet_data('builds://team/logs/' || CAST(build_id AS VARCHAR) || '.parquet')
+ORDER BY line
+```
+
+Use `{"exists": true}` in `expect.paths` to check publication of a binary file. Suite views have external reads disabled. To check types and values independently, export a fixture workspace with `--workspace-out` and read the published file with DuckDB.
+
 ### Text from the source
 
 Text a source holds is data, never the file's own structure. An RQL object takes it through `withContent`; a Markdown file takes it through these helpers. A line of a message could otherwise start a heading that takes a section's anchor, a list, a fence or frontmatter, and an `@` reference in it would make `read` assemble another file into yours. Write every piece of it through `markdown`, which `repoql:connector` exports:
@@ -215,6 +243,28 @@ Pass every address a source wrote through `canonicalAddress`, which `repoql:conn
 const address = canonicalAddress(entry.html_url);
 ```
 
+## The startup concept
+
+An agent looking at `tracker://acme` might already know how to open a ticket. Would they think to look there when someone asks why a change shipped? Give them the question that leads to this source and the evidence they can expect to find.
+
+A package can introduce itself once. For the scheme `tracker`, write `help/tracker.concept.md` beside the other help pages. Match the scheme exactly, including hyphens. RepoQL takes the name from the filename and the invariant from `description`, as it does for a concept on disk.
+
+```markdown
+---
+description: "When a change looks unnecessary, the original ticket often records the customer's constraint and the alternatives the team tried."
+---
+
+## Capsule: tracker
+
+Start with the issue linked from the change. Check later comments for a correction or a workaround before treating the opening report as current.
+```
+
+The startup hook shows that one line beside the first import of the scheme. Write it for someone deciding **where to look**, in at most 240 visible characters. Put the explanation in the body. The full page is available at `help:///connectors/installed/tracker/tracker.concept.md`. A missing or unsuitable description leaves the listing alone.
+
+This is the connector's one universal concept. It comes from the installed package. It needs no manifest field, `AGENTS.md` or `CLAUDE.md` entry. Keep facts about this particular team, account or record in the import. Even a file with the same name written by `render` cannot introduce the connector.
+
+After importing, check `SELECT uri, universal_concept FROM Filesystems WHERE scheme = 'tracker'`. Each mount carries the line, even though a session sees it only once. Try the line on a colleague who has never used the source. Can they recognise a reason to open it?
+
 ## Memory: terms and concepts
 
 An import teaches agents what no single record states. RepoQL gives each piece to an agent when it reads a file the piece applies to, or looks up a word.
@@ -259,7 +309,7 @@ SELECT uri AS issue, json_extract_string(properties, '$.frontmatter.status') AS 
 FROM Files WHERE uri LIKE 'tracker://%/issues/%'
 ```
 
-The header is `view`, `macro (<parameters>) table` for a table macro, or `macro (<parameters>)` for a scalar macro. The object's name in SQL is the scheme with each hyphen written as an underscore, an underscore, and the file's stem, such as `tracker_issues`, or `github_pulls_pulls` for `sql/pulls.sql` of the scheme `github-pulls`. A suite's `expect.views` names it the same way. The host checks each body against the graph's catalog when the connector is installed. A body may call DuckDB's own scalar and aggregate functions, `unnest`, the graph's scalar macros, the connector's own macros, and the table functions `csv_data` and `grep_matches`. It may also call a function the host adds in code when that function reads only the graph and the workspace, or sends its text only to RepoQL's own service under the user's login, such as `decide`, `decide_questions` and `ask`. A view that calls `decide` asks the model each time it is read, and each request is charged to the person reading it. A function that reads the host's own state or a folder outside the workspace, or that sends data anywhere else, is refused. `connector_sql()` lists every object with whether it registered and why not. A suite checks views with `expect.views`.
+The header is `view`, `macro (<parameters>) table` for a table macro, or `macro (<parameters>)` for a scalar macro. The object's name in SQL is the scheme with each hyphen written as an underscore, an underscore, and the file's stem, such as `tracker_issues`, or `github_pulls_pulls` for `sql/pulls.sql` of the scheme `github-pulls`. A suite's `expect.views` names it the same way. The host checks each body against the graph's catalog when the connector is installed. A body may call DuckDB's own scalar and aggregate functions, `unnest`, the graph's scalar macros, the connector's own macros, and the table functions `csv_data`, `parquet_data` and `grep_matches`. It may also call a function the host adds in code when that function reads only the graph and the workspace, or sends its text only to RepoQL's own service under the user's login, such as `decide`, `decide_questions` and `ask`. A view that calls `decide` asks the model each time it is read, and each request is charged to the person reading it. A function that reads the host's own state or a folder outside the workspace, or that sends data anywhere else, is refused. `connector_sql()` lists every object with whether it registered and why not. A suite checks views with `expect.views`.
 
 Ship a view for each kind someone asks about in aggregate, with each fact as a typed column and each address as a join key. Ship a table macro for each question asked with an argument. A list fact, such as the files a change touches, is a `VARCHAR[]` column: `TRY_CAST(json_extract(properties, '$.frontmatter.paths') AS VARCHAR[])`. A view gives one row to each member with `unnest` in its select list, which is how a question like "what changes this folder" becomes one `WHERE` clause.
 
