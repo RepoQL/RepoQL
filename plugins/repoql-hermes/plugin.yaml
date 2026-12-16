@@ -1,0 +1,18 @@
+name: repoql
+version: "1.0.0"
+description: "Queryable repository intelligence for Hermes Agent — frozen session orientation, automatic workspace binding, repository memory hints, and RepoQL skills."
+author: "RepoQL"
+homepage: "https://repoql.com"
+license: "MIT"
+kind: standalone
+manifest_version: 2
+tags:
+  - code-intelligence
+  - search
+  - repository
+  - mcp
+  - skills
+provides_hooks:
+  - transform_tool_result
+  - on_session_end
+  - on_session_delete

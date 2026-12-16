@@ -28,6 +28,7 @@ const PLUGINS = [
   "repoql-codex",
   "repoql-cursor",
   "repoql-antigravity",
+  "repoql-hermes",
   "repoql-opencode",
   "repoql-uplink",
   "repoql-uplink-antigravity",
