@@ -573,7 +573,7 @@ def _handle_repoql_command(raw_args: str = "", **kwargs: Any) -> str:
     else:
         cmd = ["host", "status"]
 
-    proc = _run_rql(rql, cmd, cwd=workspace, timeout=5.0)
+    proc = _run_rql(rql, cmd, cwd=workspace, timeout=15.0)
     if proc is None:
         return "Could not run rql (timed out or failed to start)."
     output = (proc.stdout or proc.stderr or "").strip()
