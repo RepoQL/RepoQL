@@ -25,12 +25,24 @@ def _load_plugin_module():
 
 
 class _FakeContext:
-    def __init__(self) -> None:
+    def __init__(self, session_cwd: str = "") -> None:
         self.prompt_sections: dict[str, dict] = {}
         self.middleware: list[tuple[str, object]] = []
         self.hooks: list[tuple[str, object]] = []
         self.commands: dict[str, dict] = {}
         self.skills: dict[str, dict] = {}
+        self.session_envs: list[tuple[list[str], object]] = []
+        self.unload_callbacks: list[object] = []
+        self._session_cwd = session_cwd
+
+    def session_cwd(self) -> str:
+        return self._session_cwd
+
+    def on_unload(self, callback):
+        self.unload_callbacks.append(callback)
+
+    def register_session_env(self, names, resolver):
+        self.session_envs.append((list(names), resolver))
 
     def register_system_prompt_section(self, section_id, content, *, position="after_memory", max_chars=4000):
         self.prompt_sections[section_id] = {
@@ -85,6 +97,7 @@ class HermesPluginManifestAndRegistrationTests(unittest.TestCase):
         self.assertLessEqual(ctx.prompt_sections["repoql"]["max_chars"], 4000)
 
         self.assertEqual([k for k, _ in ctx.middleware], ["tool_request"])
+        self.assertEqual([names for names, _ in ctx.session_envs], [["REPOQL_CWD"]])
         self.assertEqual(
             [k for k, _ in ctx.hooks],
             ["transform_tool_result", "on_session_end", "on_session_delete"],
@@ -299,6 +312,54 @@ class HermesPluginBehaviorTests(unittest.TestCase):
         ):
             self.assertEqual(self.mod._handle_repoql_command(""), "ran host status")
             self.assertEqual(self.mod._handle_repoql_command("uplinks"), "ran uplinks")
+
+    def test_session_env_and_session_cwd_never_fall_back_to_hermes_install_dir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            hermes_home = Path(tmp) / ".hermes"
+            hermes_install = hermes_home / "hermes-agent"
+            (hermes_install / ".git").mkdir(parents=True)
+
+            user_repo = Path(tmp) / "user-repo"
+            (user_repo / ".git").mkdir(parents=True)
+            user_sub = user_repo / "pkg"
+            user_sub.mkdir()
+
+            # 1. Gateway cwd is ~/.hermes/hermes-agent and session_cwd is empty -> must NOT bind to Hermes install
+            ctx = _FakeContext(session_cwd="")
+            self.mod.register(ctx)
+            with (
+                mock.patch.dict("os.environ", {"HERMES_HOME": str(hermes_home)}),
+                mock.patch("os.getcwd", return_value=str(hermes_install)),
+            ):
+                self.assertIsNone(self.mod._resolve_active_workspace("sess-gw"))
+                self.assertEqual(self.mod._resolve_session_env("sess-gw"), {"REPOQL_CWD": None})
+                self.assertIsNone(
+                    self.mod._inject_workspace_middleware(
+                        tool_name="mcp__repoql__explore",
+                        args={"uriGlob": "file:///**"},
+                        session_id="sess-gw",
+                    )
+                )
+
+            # 2. Live ctx.session_cwd() points to user's repo even when gateway os.getcwd() is Hermes install
+            ctx._session_cwd = str(user_sub)
+            with (
+                mock.patch.dict("os.environ", {"HERMES_HOME": str(hermes_home)}),
+                mock.patch("os.getcwd", return_value=str(hermes_install)),
+            ):
+                expected = str(user_repo.resolve())
+                self.assertEqual(self.mod._resolve_session_env("sess-gw"), {"REPOQL_CWD": expected})
+                mw = self.mod._inject_workspace_middleware(
+                    tool_name="mcp__repoql__read",
+                    args={"uriGlob": "file:///README.md"},
+                    session_id="sess-gw",
+                )
+                self.assertEqual(mw["args"]["workspace"], expected)
+
+            # 3. Unload clears context cleanly
+            for cb in ctx.unload_callbacks:
+                cb()
+            self.assertIsNone(self.mod._ACTIVE_CTX)
 
 
 if __name__ == "__main__":

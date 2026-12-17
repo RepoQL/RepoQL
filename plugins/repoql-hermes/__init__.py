@@ -92,6 +92,64 @@ The `repoql` MCP server (`mcp__repoql__*`, discoverable via `tool_search`) is a 
 
 _SESSION_LOCK = threading.Lock()
 _SESSION_WORKSPACES: OrderedDict[str, str] = OrderedDict()
+_ACTIVE_CTX: Any = None
+
+
+def _plugin_session_cwd() -> Optional[str]:
+    """Read Hermes's task-local session cwd (never the gateway's own install-dir cwd)."""
+    ctx = _ACTIVE_CTX
+    if ctx is None:
+        return None
+    getter = getattr(ctx, "session_cwd", None)
+    if not callable(getter):
+        return None
+    try:
+        cwd = getter()
+    except Exception:
+        return None
+    return cwd.strip() if isinstance(cwd, str) and cwd.strip() else None
+
+
+def _is_hermes_internal_path(path: str) -> bool:
+    """True when *path* sits inside Hermes's own home/install tree (e.g. ``~/.hermes/hermes-agent``).
+
+    The gateway process's ``os.getcwd()`` is Hermes's own git checkout; never treat that ambient
+    process directory as the user's repository unless the session explicitly targets it.
+    """
+    try:
+        candidate = Path(path).expanduser().resolve()
+    except OSError:
+        return False
+
+    roots: list[Path] = []
+    env_home = os.environ.get("HERMES_HOME")
+    if env_home:
+        try:
+            roots.append(Path(env_home).expanduser().resolve())
+        except OSError:
+            pass
+    try:
+        home = Path.home().resolve()
+        roots.append(home / ".hermes")
+        if sys.platform == "win32":
+            local_app_data = os.environ.get("LOCALAPPDATA")
+            roots.append(
+                Path(local_app_data).resolve() / "hermes"
+                if local_app_data
+                else home / "AppData" / "Local" / "hermes"
+            )
+    except OSError:
+        pass
+    try:
+        if _PLUGIN_DIR.parent.name == "plugins":
+            roots.append(_PLUGIN_DIR.parent.parent.resolve())
+    except OSError:
+        pass
+
+    for root in roots:
+        if candidate == root or root in candidate.parents:
+            return True
+    return False
 
 
 def _remember_session_workspace(session_id: str, workspace: str) -> None:
@@ -273,7 +331,7 @@ def _truncate_section(text: str, limit: int = _PROMPT_SECTION_MAX_CHARS) -> str:
 def _render_orientation(session_info: Mapping[str, Any]) -> str:
     """Build the frozen per-session RepoQL system prompt section."""
     session_id = str(session_info.get("session_id") or "")
-    raw_cwd = str(session_info.get("cwd") or "")
+    raw_cwd = str(session_info.get("cwd") or "") or (_plugin_session_cwd() or "")
     workspace = _resolve_workspace_root(raw_cwd)
     if session_id and workspace:
         _remember_session_workspace(session_id, workspace)
@@ -345,10 +403,29 @@ def _resolve_active_workspace(session_id: Optional[str], cwd: Optional[str] = No
             if session_id:
                 _remember_session_workspace(session_id, resolved)
             return resolved
+    live_cwd = _plugin_session_cwd()
+    if live_cwd:
+        resolved = _resolve_workspace_root(live_cwd)
+        if resolved:
+            if session_id:
+                _remember_session_workspace(session_id, resolved)
+            return resolved
     remembered = _get_session_workspace(session_id)
     if remembered:
         return remembered
-    return _resolve_workspace_root(os.getcwd())
+    try:
+        ambient = os.getcwd()
+    except OSError:
+        return None
+    if _is_hermes_internal_path(ambient):
+        return None
+    return _resolve_workspace_root(ambient)
+
+
+def _resolve_session_env(session_id: str) -> dict[str, Optional[str]]:
+    """Inject ``REPOQL_CWD`` into every terminal/execute_code subprocess for *session_id*."""
+    workspace = _resolve_active_workspace(session_id)
+    return {"REPOQL_CWD": workspace}
 
 
 def _inject_workspace_middleware(
@@ -627,6 +704,16 @@ def _register_bundled_skills(ctx: Any) -> None:
 
 def register(ctx: Any) -> None:
     """Hermes Agent plugin entrypoint."""
+    global _ACTIVE_CTX
+    _ACTIVE_CTX = ctx
+    if hasattr(ctx, "on_unload"):
+        def _clear_ctx() -> None:
+            global _ACTIVE_CTX
+            if _ACTIVE_CTX is ctx:
+                _ACTIVE_CTX = None
+
+        ctx.on_unload(_clear_ctx)
+
     ctx.register_system_prompt_section(
         "repoql",
         _render_orientation,
@@ -634,6 +721,8 @@ def register(ctx: Any) -> None:
         max_chars=_PROMPT_SECTION_MAX_CHARS,
     )
     ctx.register_middleware("tool_request", _inject_workspace_middleware)
+    if hasattr(ctx, "register_session_env"):
+        ctx.register_session_env(["REPOQL_CWD"], _resolve_session_env)
     ctx.register_hook("transform_tool_result", _transform_tool_result)
     ctx.register_hook("on_session_end", _on_session_cleanup)
     ctx.register_hook("on_session_delete", _on_session_cleanup)
