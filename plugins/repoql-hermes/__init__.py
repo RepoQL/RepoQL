@@ -951,8 +951,8 @@ def _should_trigger_capture(ctx: Any, session_id: str, review_signals: Optional[
     with _SESSION_LOCK:
         if session_id in _CAPTURE_IN_FLIGHT:
             return False
-        last = _CAPTURE_LAST_REVIEW.get(session_id, 0.0)
-        if cooldown > 0 and (now - last) < cooldown:
+        last = _CAPTURE_LAST_REVIEW.get(session_id)
+        if last is not None and cooldown > 0 and (now - last) < cooldown:
             return False
         _CAPTURE_LAST_REVIEW[session_id] = now
         _CAPTURE_IN_FLIGHT.add(session_id)
