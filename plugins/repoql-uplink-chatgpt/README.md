@@ -1,6 +1,6 @@
 # RepoQL Uplink for ChatGPT and Codex
 
-Your organization's shared RepoQL indexes, from one remote connection. Nothing is installed on your device.
+Use the plugin to ask questions about code your team has indexed. [See how Uplink works and what it costs](https://repoql.com/uplink/).
 
 An uplink is a RepoQL index your organization hosts. This plugin connects ChatGPT, or Codex, to the single endpoint that reaches every uplink your account can access. It can then search, read and explain your team's repositories without a clone.
 
@@ -24,7 +24,7 @@ It is read-only. Its tools are `uplinks`, `explore`, `read`, `query`, `explain` 
 
 ## What leaves your device
 
-Your questions, and the tool calls made to answer them, go to `https://mcp.repoql.com/uplink`, which relays each call to the uplink your organization hosts. Sign-in goes to `https://login.repoql.ai`. See [Your data](https://repoql.com/docs/your-data/) and the [privacy policy](https://repoql.com/privacy/).
+Your questions, and the tool calls made to answer them, go to `https://mcp.repoql.com/uplink`, which relays each call to the uplink your organization hosts. The browser starts at `https://repoql.com/uplink/authorize`. Choose **Continue to sign in** and use the account your organization invited at `https://login.repoql.ai`. WorkOS returns you to the assistant. The welcome page receives the OAuth request parameters. Credentials and the resulting authorization code never pass through that page. See [Your data](https://repoql.com/docs/your-data/) and the [privacy policy](https://repoql.com/privacy/).
 
 ## Build the ZIP
 
@@ -37,6 +37,8 @@ cd plugins/repoql-uplink-chatgpt && zip -r ../../repoql-uplink.zip . -x README.m
 Upload it at <https://platform.openai.com/plugins>. `tests/test_chatgpt_uplink_plugin.py` checks the manifest against the directory's published limits before you do.
 
 ## Before submitting
+
+Verify the [welcome page](https://repoql.com/uplink/) is live before uploading this version. Test the complete connection in the directory preview. Check that the welcome page opens, Continue leads to WorkOS, consent returns to the assistant and asking “Which RepoQL uplinks can I access?” lists the expected team. Reconnect once to check the existing grant. The issuer, client registration, resource and token endpoint stay the same.
 
 These are entered in OpenAI's dashboard or served by us. None of them belongs in the ZIP.
 

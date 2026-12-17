@@ -133,6 +133,17 @@ class Package(unittest.TestCase):
                 for other in ('Claude', 'claude.ai', 'Cursor'):
                     self.assertNotIn(other, text)
 
+    def test_welcome_page_precedes_only_the_browser_authorization_step(self):
+        guide = 'https://repoql.com/uplink/'
+        auth = SERVERS['repoql-uplink']['extensions']['com.openai']['auth']
+        self.assertEqual(MANIFEST['homepage'], guide)
+        self.assertEqual(INTERFACE['websiteURL'], guide)
+        self.assertEqual(auth['authorizationUrl'], guide + 'authorize')
+        self.assertEqual(auth['authorizationServerBase'], 'https://login.repoql.ai')
+        self.assertEqual(auth['registrationUrl'], 'https://login.repoql.ai/oauth2/register')
+        self.assertEqual(auth['tokenUrl'], 'https://login.repoql.ai/oauth2/token')
+        self.assertEqual(auth['resource'], SERVERS['repoql-uplink']['url'])
+
     def test_the_onboarding_skill_is_in_the_package(self):
         self.assertTrue((PLUGIN / OPENAI['onboardingSkill']).is_file())
 
