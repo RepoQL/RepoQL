@@ -24,8 +24,27 @@ def _load_plugin_module():
     return module
 
 
+class _FakeState:
+    def __init__(self) -> None:
+        self._data: dict[str, object] = {}
+
+    def get(self, key: str, default=None):
+        return self._data.get(key, default)
+
+    def set(self, key: str, value) -> None:
+        self._data[key] = value
+
+
 class _FakeContext:
-    def __init__(self, session_cwd: str = "") -> None:
+    def __init__(
+        self,
+        session_cwd: str = "",
+        *,
+        capabilities: set[str] | None = None,
+        config: dict[str, object] | None = None,
+        side_question_reply: str | None = None,
+        post_card_error: Exception | None = None,
+    ) -> None:
         self.prompt_sections: dict[str, dict] = {}
         self.middleware: list[tuple[str, object]] = []
         self.hooks: list[tuple[str, object]] = []
@@ -33,10 +52,33 @@ class _FakeContext:
         self.skills: dict[str, dict] = {}
         self.session_envs: list[tuple[list[str], object]] = []
         self.unload_callbacks: list[object] = []
+        self.state = _FakeState()
+        self.side_question_calls: list[tuple[str, str]] = []
+        self.posted_cards: list[dict] = []
         self._session_cwd = session_cwd
+        self._capabilities = set(capabilities or ())
+        self._config = dict(config or {})
+        self._side_question_reply = side_question_reply
+        self._post_card_error = post_card_error
 
     def session_cwd(self) -> str:
         return self._session_cwd
+
+    def has_capability(self, capability: str) -> bool:
+        return capability in self._capabilities
+
+    def get_config(self, key: str, default=None):
+        return self._config.get(key, default)
+
+    def side_question(self, token: str, prompt: str, *, timeout: float = 15.0):
+        self.side_question_calls.append((token, prompt))
+        return self._side_question_reply
+
+    def post_card(self, card: dict, *, session_key=None, origin=None):
+        if self._post_card_error is not None:
+            raise self._post_card_error
+        self.posted_cards.append(dict(card))
+        return {"ok": True, "card_id": card.get("id")}
 
     def on_unload(self, callback):
         self.unload_callbacks.append(callback)
@@ -100,7 +142,7 @@ class HermesPluginManifestAndRegistrationTests(unittest.TestCase):
         self.assertEqual([names for names, _ in ctx.session_envs], [["REPOQL_CWD"]])
         self.assertEqual(
             [k for k, _ in ctx.hooks],
-            ["transform_tool_result", "on_session_end", "on_session_delete"],
+            ["transform_tool_result", "post_llm_call", "on_session_end", "on_session_delete"],
         )
         self.assertIn("repoql", ctx.commands)
         self.assertEqual(ctx.commands["repoql"]["busy_policy"], "dispatch")
@@ -360,6 +402,142 @@ class HermesPluginBehaviorTests(unittest.TestCase):
             for cb in ctx.unload_callbacks:
                 cb()
             self.assertIsNone(self.mod._ACTIVE_CTX)
+
+    def test_closed_loop_capture_parses_deduplicates_posts_card_and_saves(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "myrepo"
+            (repo / ".git").mkdir(parents=True)
+            (repo / ".repoql" / "concepts" / "rule").mkdir(parents=True)
+            (repo / ".repoql" / "concepts" / "rule" / "AlreadyKnown.md").write_text("# existing\n", encoding="utf-8")
+
+            reply = """```json
+{
+  "proposals": [
+    {
+      "kind": "concept",
+      "name": "AlreadyKnown",
+      "category": "rule",
+      "invariant": "Should be skipped because file already exists."
+    },
+    {
+      "kind": "concept",
+      "name": "GatewayCwdRule",
+      "category": "rule",
+      "invariant": "Read ctx.session_cwd() instead of os.getcwd() in Hermes gateway plugins.",
+      "why": "Gateway os.getcwd() points at ~/.hermes/hermes-agent.",
+      "tags": ["hermes", "gateway"],
+      "relevance": "plugins/repoql-hermes/**",
+      "subcategory": "hermes"
+    },
+    {
+      "kind": "vocabulary",
+      "term": "Capsule",
+      "meaning": "A version-controlled concept document under .repoql/concepts/.",
+      "aliases": ["concept", "invariant doc"],
+      "domain": "memory"
+    }
+  ]
+}
+```"""
+            ctx = _FakeContext(
+                session_cwd=str(repo),
+                capabilities={"llm.side_question", "conversation.cards"},
+                side_question_reply=reply,
+            )
+            self.mod.register(ctx)
+
+            # Without due review_signals, trigger stays quiet
+            self.assertFalse(self.mod._should_trigger_capture(ctx, "s-cap", {"skill_review_due": False}))
+            # With skill_review_due, trigger fires once then cools down
+            self.assertTrue(self.mod._should_trigger_capture(ctx, "s-cap", {"skill_review_due": True}))
+            self.assertFalse(self.mod._should_trigger_capture(ctx, "s-cap", {"skill_review_due": True}))
+
+            added = self.mod._run_capture_review(ctx, "tok-1", str(repo.resolve()), session_id="s-cap", post_card=True)
+            # Only GatewayCwdRule added (AlreadyKnown skipped; reply capped to first 2 raw entries)
+            self.assertEqual([a["id"] for a in added], ["c1"])
+            self.assertEqual(len(ctx.posted_cards), 1)
+            self.assertIn("GatewayCwdRule", ctx.posted_cards[0]["text"])
+            self.assertIn("/repoql save c1", ctx.posted_cards[0]["text"])
+
+            # /repoql pending shows it
+            pending_out = self.mod._handle_repoql_command("pending")
+            self.assertIn("[c1] concept: rule/hermes/GatewayCwdRule", pending_out)
+
+            # /repoql save c1 invokes rql concept add with exact flags
+            ran_cmds = []
+
+            def fake_run(cmd, **kwargs):
+                ran_cmds.append((cmd, kwargs.get("cwd")))
+                return subprocess.CompletedProcess(cmd, 0, "concept:///rule/hermes/GatewayCwdRule.md\n", "")
+
+            with (
+                mock.patch.object(self.mod, "_find_rql", return_value="/usr/local/bin/rql"),
+                mock.patch("subprocess.run", side_effect=fake_run),
+            ):
+                save_out = self.mod._handle_repoql_command("save c1")
+            self.assertIn("Saved `c1`", save_out)
+            self.assertEqual(
+                ran_cmds[0][0][:5],
+                ["/usr/local/bin/rql", "concept", "add", "GatewayCwdRule", "rule"],
+            )
+            self.assertIn("--tags", ran_cmds[0][0])
+            self.assertIn("--relevance", ran_cmds[0][0])
+            self.assertIn("--why", ran_cmds[0][0])
+            self.assertIn("--subcategory", ran_cmds[0][0])
+            # Cleared from pending after save
+            self.assertEqual(self.mod._load_pending_captures(ctx), [])
+
+    def test_capture_degrades_gracefully_when_capabilities_missing_or_post_card_unsupported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            (repo / ".git").mkdir(parents=True)
+
+            # Missing llm.side_question -> /repoql review explains how to enable
+            ctx_no_cap = _FakeContext(session_cwd=str(repo), capabilities=set())
+            self.mod.register(ctx_no_cap)
+            msg = self.mod._handle_repoql_command("review", side_question_token="tok")
+            self.assertIn("hermes plugins enable repoql", msg)
+
+            # post_card raising RuntimeError (isolation: host) still saves pending proposal cleanly
+            vocab_reply = json.dumps({
+                "proposals": [{
+                    "kind": "vocabulary",
+                    "term": "Uplink",
+                    "meaning": "A shared remotely hosted RepoQL index.",
+                    "aliases": ["remote index", "team server"],
+                    "domain": "cloud",
+                }]
+            })
+            ctx_host = _FakeContext(
+                session_cwd=str(repo),
+                capabilities={"llm.side_question", "conversation.cards"},
+                side_question_reply=vocab_reply,
+                post_card_error=RuntimeError("PluginHostUnsupported"),
+            )
+            self.mod.register(ctx_host)
+            added = self.mod._run_capture_review(ctx_host, "tok-2", str(repo.resolve()), post_card=True)
+            self.assertEqual([a["id"] for a in added], ["v1"])
+
+            # /repoql save v1 runs rql vocabulary add
+            ran = []
+            with (
+                mock.patch.object(self.mod, "_find_rql", return_value="/usr/local/bin/rql"),
+                mock.patch(
+                    "subprocess.run",
+                    side_effect=lambda cmd, **_kw: (ran.append(cmd), subprocess.CompletedProcess(cmd, 0, "ok\n", ""))[1],
+                ),
+            ):
+                out = self.mod._handle_repoql_command("save v1")
+            self.assertIn("Saved `v1`", out)
+            self.assertEqual(
+                ran[0],
+                [
+                    "/usr/local/bin/rql", "vocabulary", "add", "Uplink",
+                    "A shared remotely hosted RepoQL index.",
+                    "--aliases", "remote index;team server",
+                    "--domain", "cloud",
+                ],
+            )
 
 
 if __name__ == "__main__":

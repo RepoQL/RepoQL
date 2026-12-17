@@ -20,6 +20,7 @@ both ``in_process`` and ``plugins.isolation: host`` modes.
 from __future__ import annotations
 
 from collections import OrderedDict
+import contextvars
 import json
 import logging
 import os
@@ -29,6 +30,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 from typing import Any, Mapping, Optional
 
 logger = logging.getLogger("hermes_plugins.repoql")
@@ -43,6 +45,43 @@ _HINT_TIMEOUT_S = 3.0
 _MAX_VOCAB_STDIN_BYTES = 65536
 _MAX_CONCEPT_FILES = 8
 _MAX_CONCEPT_HINTS = 5
+_CAPTURE_MAX_PENDING = 10
+_CAPTURE_TIMEOUT_S = 20.0
+_CAPTURE_DEFAULT_COOLDOWN_S = 120.0
+_CAPTURE_STATE_KEY = "pending_captures"
+_VALID_CONCEPT_CATEGORIES = frozenset({"rule", "knowledge", "wisdom", "shape", "principle"})
+
+_CAPTURE_REVIEW_PROMPT = """\
+Review the session above for durable repository memory worth checking into RepoQL.
+Apply a HIGH bar — most turns produce NOTHING worth saving. Propose an item ONLY if this session uncovered:
+1. A non-obvious, hard-won invariant, gotcha, or architectural rule (`kind: "concept"`) that future agents would trip over without being told, OR
+2. A repository-specific domain term whose local name differs from standard outside words (`kind: "vocabulary"`).
+
+Do NOT propose trivial facts, one-off task status, or anything obvious from reading one file.
+Respond with strict JSON only (no prose):
+{
+  "proposals": [
+    {
+      "kind": "concept",
+      "name": "ShortPascalCaseName",
+      "category": "rule | wisdom | shape | knowledge | principle",
+      "invariant": "One timeless sentence without 'and'/'or'.",
+      "why": "Concrete mechanism, stakes, and evidence from this session.",
+      "tags": ["tag1", "tag2"],
+      "relevance": "src/path/** (omit for principle)",
+      "subcategory": "optional-lowercase-folder"
+    },
+    {
+      "kind": "vocabulary",
+      "term": "ExactRepoTerm",
+      "meaning": "One judgeable sentence explaining the term.",
+      "aliases": ["outside word 1", "outside word 2"],
+      "uri_glob": "optional file:///src/**",
+      "domain": "optional-lowercase-domain"
+    }
+  ]
+}
+Return {"proposals": []} if nothing meets this bar. At most 2 proposals."""
 
 _MCP_REPOQL_PREFIX = "mcp__repoql__"
 _READ_TOOL_NAMES = frozenset({"read_file", "mcp__repoql__read"})
@@ -92,6 +131,9 @@ The `repoql` MCP server (`mcp__repoql__*`, discoverable via `tool_search`) is a 
 
 _SESSION_LOCK = threading.Lock()
 _SESSION_WORKSPACES: OrderedDict[str, str] = OrderedDict()
+_CAPTURE_LAST_REVIEW: dict[str, float] = {}
+_CAPTURE_IN_FLIGHT: set[str] = set()
+_CAPTURE_FALLBACK_PENDING: list[dict[str, Any]] = []
 _ACTIVE_CTX: Any = None
 
 
@@ -633,18 +675,474 @@ def _transform_tool_result(
 
 def _on_session_cleanup(*, session_id: Optional[str] = None, **_kwargs: Any) -> None:
     _forget_session_workspace(session_id)
+    if session_id:
+        with _SESSION_LOCK:
+            _CAPTURE_LAST_REVIEW.pop(session_id, None)
+            _CAPTURE_IN_FLIGHT.discard(session_id)
 
 
-def _handle_repoql_command(raw_args: str = "", **kwargs: Any) -> str:
-    """In-session ``/repoql`` command showing host status for the current workspace."""
+# ── Closed-loop background concept & vocabulary capture ──────────────────────
+
+
+def _ctx_has_capability(ctx: Any, capability: str) -> bool:
+    probe = getattr(ctx, "has_capability", None)
+    if not callable(probe):
+        return False
+    try:
+        return bool(probe(capability))
+    except Exception:
+        return False
+
+
+def _ctx_get_config(ctx: Any, key: str, default: Any = None) -> Any:
+    getter = getattr(ctx, "get_config", None)
+    if not callable(getter):
+        return default
+    try:
+        value = getter(key, default)
+        return default if value is None else value
+    except Exception:
+        return default
+
+
+def _load_pending_captures(ctx: Any) -> list[dict[str, Any]]:
+    state = getattr(ctx, "state", None)
+    if state is not None and callable(getattr(state, "get", None)):
+        try:
+            raw = state.get(_CAPTURE_STATE_KEY, [])
+            if isinstance(raw, list):
+                return [dict(item) for item in raw if isinstance(item, dict)]
+        except Exception:
+            pass
+    with _SESSION_LOCK:
+        return [dict(item) for item in _CAPTURE_FALLBACK_PENDING]
+
+
+def _save_pending_captures(ctx: Any, items: list[dict[str, Any]]) -> None:
+    bounded = items[-_CAPTURE_MAX_PENDING:]
+    state = getattr(ctx, "state", None)
+    if state is not None and callable(getattr(state, "set", None)):
+        try:
+            state.set(_CAPTURE_STATE_KEY, bounded)
+            return
+        except Exception:
+            pass
+    with _SESSION_LOCK:
+        _CAPTURE_FALLBACK_PENDING[:] = bounded
+
+
+def _existing_concept_names(workspace: str) -> set[str]:
+    concepts_dir = Path(workspace) / ".repoql" / "concepts"
+    if not concepts_dir.is_dir():
+        return set()
+    names: set[str] = set()
+    try:
+        for md in concepts_dir.rglob("*.md"):
+            stem = md.stem.strip().lower()
+            if stem and stem != "readme":
+                names.add(stem)
+    except OSError:
+        pass
+    return names
+
+
+def _parse_capture_proposals(raw_text: str) -> list[dict[str, Any]]:
+    """Extract and validate structured concept/vocabulary proposals from an LLM reply."""
+    text = (raw_text or "").strip()
+    if not text:
+        return []
+    fence = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, re.DOTALL)
+    if fence:
+        text = fence.group(1)
+    else:
+        start = text.find("{")
+        end = text.rfind("}")
+        if start >= 0 and end > start:
+            text = text[start : end + 1]
+    try:
+        payload = json.loads(text)
+    except (TypeError, ValueError):
+        return []
+    if not isinstance(payload, dict) or not isinstance(payload.get("proposals"), list):
+        return []
+
+    proposals: list[dict[str, Any]] = []
+    for raw in payload["proposals"][:2]:
+        if not isinstance(raw, dict):
+            continue
+        kind = str(raw.get("kind") or "").strip().lower()
+        if kind == "concept":
+            name = re.sub(r"[^A-Za-z0-9]", "", str(raw.get("name") or "").strip())
+            category = str(raw.get("category") or "rule").strip().lower()
+            if category not in _VALID_CONCEPT_CATEGORIES:
+                category = "rule"
+            invariant = " ".join(str(raw.get("invariant") or "").split())
+            why = " ".join(str(raw.get("why") or "").split())
+            if not name or not invariant:
+                continue
+            raw_tags = raw.get("tags")
+            if isinstance(raw_tags, list):
+                tags = [str(t).strip().lower() for t in raw_tags if str(t).strip()]
+            elif isinstance(raw_tags, str):
+                tags = [t.strip().lower() for t in raw_tags.split(",") if t.strip()]
+            else:
+                tags = []
+            if not tags:
+                tags = [category, name.lower()]
+            relevance = str(raw.get("relevance") or "").strip()
+            if category == "principle":
+                relevance = ""
+            elif not relevance:
+                relevance = "file:///**"
+            subcategory = re.sub(r"[^a-z0-9_-]", "", str(raw.get("subcategory") or "").strip().lower())
+            verification = str(raw.get("verification") or "").strip()
+            if category in ("principle", "wisdom"):
+                verification = ""
+            elif category == "knowledge" and not verification:
+                category = "rule"
+            proposals.append({
+                "kind": "concept",
+                "name": name,
+                "category": category,
+                "invariant": invariant,
+                "why": why,
+                "tags": tags[:6],
+                "relevance": relevance,
+                "subcategory": subcategory,
+                "verification": verification,
+            })
+        elif kind == "vocabulary":
+            term = str(raw.get("term") or "").strip()
+            meaning = " ".join(str(raw.get("meaning") or "").split())
+            if not term or not meaning or not any(ch.isalnum() for ch in term):
+                continue
+            raw_aliases = raw.get("aliases")
+            if isinstance(raw_aliases, list):
+                aliases = [str(a).strip() for a in raw_aliases if str(a).strip()]
+            elif isinstance(raw_aliases, str):
+                aliases = [a.strip() for a in raw_aliases.split(";") if a.strip()]
+            else:
+                aliases = []
+            uri_glob = str(raw.get("uri_glob") or "").strip()
+            domain = re.sub(r"[^a-z0-9_-]", "", str(raw.get("domain") or "").strip().lower())
+            proposals.append({
+                "kind": "vocabulary",
+                "term": term,
+                "meaning": meaning,
+                "aliases": aliases[:6],
+                "uri_glob": uri_glob,
+                "domain": domain,
+            })
+    return proposals
+
+
+def _proposal_dedupe_key(item: Mapping[str, Any]) -> str:
+    kind = str(item.get("kind") or "")
+    if kind == "concept":
+        return f"concept:{str(item.get('name') or '').strip().lower()}"
+    return f"vocabulary:{str(item.get('term') or '').strip().lower()}"
+
+
+def _next_proposal_id(existing: list[dict[str, Any]], kind: str) -> str:
+    prefix = "c" if kind == "concept" else "v"
+    used = {str(item.get("id") or "") for item in existing}
+    n = 1
+    while f"{prefix}{n}" in used:
+        n += 1
+    return f"{prefix}{n}"
+
+
+def _format_capture_card(items: list[dict[str, Any]]) -> str:
+    header = (
+        "RepoQL noticed a potential repository memory item from this session:"
+        if len(items) == 1
+        else f"RepoQL noticed {len(items)} potential repository memory items from this session:"
+    )
+    lines = [header]
+    for item in items:
+        pid = item["id"]
+        if item["kind"] == "concept":
+            cat = item["category"]
+            sub = f"{item['subcategory']}/" if item.get("subcategory") else ""
+            lines.append(f"[{pid}] {cat}/{sub}{item['name']} — {item['invariant']}")
+            if item.get("why"):
+                why = item["why"]
+                if len(why) > 220:
+                    why = why[:217].rstrip() + "..."
+                lines.append(f"  Why: {why}")
+        else:
+            lines.append(f"[{pid}] vocabulary:{item['term']} — {item['meaning']}")
+            if item.get("aliases"):
+                lines.append(f"  Aliases: {', '.join(item['aliases'])}")
+    ids_hint = items[0]["id"] if len(items) == 1 else "<id>"
+    lines.append(f"Save: /repoql save {ids_hint} · Inspect: /repoql pending · Dismiss: /repoql dismiss {ids_hint}")
+    return "\n".join(lines)[:1950]
+
+
+def _run_capture_review(ctx: Any, token: str, workspace: str, *, session_id: str = "", post_card: bool = True) -> list[dict[str, Any]]:
+    """Ask the warm session for durable concepts/vocabulary, store new proposals, and optionally post a card."""
+    try:
+        answer = ctx.side_question(token, _CAPTURE_REVIEW_PROMPT, timeout=_CAPTURE_TIMEOUT_S)
+    except Exception as exc:
+        logger.debug("RepoQL side_question capture failed: %s", exc)
+        return []
+    finally:
+        if session_id:
+            with _SESSION_LOCK:
+                _CAPTURE_IN_FLIGHT.discard(session_id)
+
+    if not isinstance(answer, str) or not answer.strip():
+        return []
+
+    parsed = _parse_capture_proposals(answer)
+    if not parsed:
+        return []
+
+    existing = _load_pending_captures(ctx)
+    existing_keys = {_proposal_dedupe_key(item) for item in existing}
+    existing_concepts = _existing_concept_names(workspace)
+
+    added: list[dict[str, Any]] = []
+    for item in parsed:
+        if item["kind"] == "concept" and item["name"].lower() in existing_concepts:
+            continue
+        key = _proposal_dedupe_key(item)
+        if key in existing_keys:
+            continue
+        entry = dict(item)
+        entry["id"] = _next_proposal_id(existing + added, item["kind"])
+        entry["workspace"] = workspace
+        added.append(entry)
+        existing_keys.add(key)
+
+    if not added:
+        return []
+
+    _save_pending_captures(ctx, existing + added)
+
+    if post_card and _ctx_has_capability(ctx, "conversation.cards"):
+        card_id = f"repoql-capture-{added[0]['id']}"
+        try:
+            ctx.post_card({"id": card_id, "text": _format_capture_card(added)})
+        except Exception as exc:
+            # Degrade cleanly under plugins.isolation: host (PluginHostUnsupported) or non-gateway CLI.
+            logger.debug("RepoQL post_card skipped: %s", exc)
+
+    return added
+
+
+def _should_trigger_capture(ctx: Any, session_id: str, review_signals: Optional[Mapping[str, Any]]) -> bool:
+    if not _ctx_get_config(ctx, "auto_capture", True):
+        return False
+    cadence = str(_ctx_get_config(ctx, "capture_cadence", "review_signals") or "review_signals").strip().lower()
+    if cadence == "off":
+        return False
+    if cadence != "every_turn":
+        signals = review_signals if isinstance(review_signals, Mapping) else {}
+        if not (signals.get("skill_review_due") or signals.get("memory_review_due")):
+            return False
+
+    try:
+        cooldown = float(_ctx_get_config(ctx, "min_seconds_between_reviews", _CAPTURE_DEFAULT_COOLDOWN_S))
+    except (TypeError, ValueError):
+        cooldown = _CAPTURE_DEFAULT_COOLDOWN_S
+
+    now = time.monotonic()
+    with _SESSION_LOCK:
+        if session_id in _CAPTURE_IN_FLIGHT:
+            return False
+        last = _CAPTURE_LAST_REVIEW.get(session_id, 0.0)
+        if cooldown > 0 and (now - last) < cooldown:
+            return False
+        _CAPTURE_LAST_REVIEW[session_id] = now
+        _CAPTURE_IN_FLIGHT.add(session_id)
+    return True
+
+
+def _on_post_llm_call(
+    *,
+    session_id: Optional[str] = None,
+    side_question_token: Optional[str] = None,
+    review_signals: Optional[Mapping[str, Any]] = None,
+    **_kwargs: Any,
+) -> None:
+    """After a substantial turn ends, spawn a warm-cache background check for concepts/vocabulary."""
+    ctx = _ACTIVE_CTX
+    if ctx is None or not side_question_token or not session_id:
+        return
+    if not _ctx_has_capability(ctx, "llm.side_question"):
+        return
+
+    workspace = _resolve_active_workspace(session_id)
+    if not workspace:
+        return
+    if not _should_trigger_capture(ctx, session_id, review_signals):
+        return
+
+    # Copy the turn's contextvars so ctx.post_card() in the worker resolves the bound session_key.
+    copied_ctx = contextvars.copy_context()
+    threading.Thread(
+        target=copied_ctx.run,
+        args=(_run_capture_review, ctx, side_question_token, workspace),
+        kwargs={"session_id": session_id, "post_card": True},
+        daemon=True,
+    ).start()
+
+
+def _commit_proposal(rql: str, item: Mapping[str, Any]) -> tuple[bool, str]:
+    """Persist one pending concept or vocabulary proposal via ``rql``."""
+    workspace = str(item.get("workspace") or "") or None
+    if item.get("kind") == "concept":
+        cmd = [
+            "concept",
+            "add",
+            str(item["name"]),
+            str(item["category"]),
+            str(item["invariant"]),
+            "--tags",
+            ",".join(item.get("tags") or [str(item["category"])]),
+        ]
+        if item.get("relevance") and item.get("category") != "principle":
+            cmd.extend(["--relevance", str(item["relevance"])])
+        if item.get("why"):
+            cmd.extend(["--why", str(item["why"])])
+        if item.get("subcategory"):
+            cmd.extend(["--subcategory", str(item["subcategory"])])
+        if item.get("verification") and item.get("category") not in ("principle", "wisdom"):
+            cmd.extend(["--verification", str(item["verification"]), "--ttl-days", "90"])
+    else:
+        cmd = ["vocabulary", "add", str(item["term"]), str(item["meaning"])]
+        aliases = item.get("aliases") or []
+        if aliases:
+            cmd.extend(["--aliases", ";".join(str(a) for a in aliases)])
+        if item.get("uri_glob"):
+            cmd.extend(["--uri-glob", str(item["uri_glob"])])
+        if item.get("domain"):
+            cmd.extend(["--domain", str(item["domain"])])
+
+    proc = _run_rql(rql, cmd, cwd=workspace, timeout=15.0)
+    if proc is None:
+        return False, "Could not run rql (timed out or failed to start)."
+    output = (proc.stdout or proc.stderr or "").strip()
+    if proc.returncode != 0:
+        return False, output or f"rql exited with status {proc.returncode}."
+    return True, output or f"Saved {item['id']}."
+
+
+def _format_pending_list(items: list[dict[str, Any]]) -> str:
+    if not items:
+        return "No pending RepoQL captures. Run `/repoql review` to scan this session."
+    blocks: list[str] = []
+    for item in items:
+        pid = item.get("id", "?")
+        if item.get("kind") == "concept":
+            cat = item.get("category", "rule")
+            sub = f"{item['subcategory']}/" if item.get("subcategory") else ""
+            lines = [f"[{pid}] concept: {cat}/{sub}{item.get('name', '')}"]
+            lines.append(f"  Invariant: {item.get('invariant', '')}")
+            if item.get("why"):
+                lines.append(f"  Why: {item['why']}")
+            if item.get("relevance"):
+                lines.append(f"  Relevance: {item['relevance']}")
+            if item.get("tags"):
+                lines.append(f"  Tags: {', '.join(item['tags'])}")
+        else:
+            lines = [f"[{pid}] vocabulary: {item.get('term', '')}"]
+            lines.append(f"  Meaning: {item.get('meaning', '')}")
+            if item.get("aliases"):
+                lines.append(f"  Aliases: {', '.join(item['aliases'])}")
+            if item.get("uri_glob"):
+                lines.append(f"  Scope: {item['uri_glob']}")
+        blocks.append("\n".join(lines))
+    blocks.append("Use `/repoql save <id>` to save or `/repoql dismiss <id|all>` to clear.")
+    return "\n\n".join(blocks)
+
+
+def _handle_repoql_command(
+    raw_args: str = "",
+    *,
+    side_question_token: Optional[str] = None,
+    **kwargs: Any,
+) -> str:
+    """In-session ``/repoql`` command for status, uplinks, and closed-loop memory capture."""
+    ctx = _ACTIVE_CTX
     rql = _find_rql()
-    if rql is None:
-        return "rql was not found on PATH. Install RepoQL from https://repoql.com/start."
-
     session_id = str(kwargs.get("session_id") or "")
     cwd = str(kwargs.get("cwd") or "")
     workspace = _resolve_active_workspace(session_id, cwd)
-    sub = raw_args.strip()
+
+    parts = raw_args.strip().split()
+    sub = parts[0].lower() if parts else "status"
+    arg = parts[1] if len(parts) > 1 else ""
+
+    if sub == "pending":
+        return _format_pending_list(_load_pending_captures(ctx))
+
+    if sub == "dismiss":
+        items = _load_pending_captures(ctx)
+        if not items:
+            return "No pending RepoQL captures."
+        if arg.lower() == "all":
+            _save_pending_captures(ctx, [])
+            return f"Dismissed {len(items)} pending capture(s)."
+        target_id = arg or (items[0]["id"] if len(items) == 1 else "")
+        if not target_id:
+            return "Specify an id to dismiss (`/repoql dismiss c1` or `/repoql dismiss all`)."
+        kept = [item for item in items if str(item.get("id") or "").lower() != target_id.lower()]
+        if len(kept) == len(items):
+            return f"No pending capture with id `{target_id}`."
+        _save_pending_captures(ctx, kept)
+        return f"Dismissed `{target_id}`."
+
+    if sub == "save":
+        if rql is None:
+            return "rql was not found on PATH. Install RepoQL from https://repoql.com/start."
+        items = _load_pending_captures(ctx)
+        if not items:
+            return "No pending RepoQL captures to save. Run `/repoql review` first."
+        target_id = arg
+        if not target_id:
+            if len(items) == 1:
+                target_id = str(items[0]["id"])
+            elif ctx is not None and callable(getattr(ctx, "ask_choice", None)):
+                choices = [
+                    f"{it['id']}: {it.get('name') or it.get('term')} — {it.get('invariant') or it.get('meaning')}"
+                    for it in items
+                ]
+                picked = ctx.ask_choice("Select a RepoQL capture to save:", choices)
+                if not picked:
+                    return "Cancelled."
+                target_id = picked.split(":", 1)[0].strip()
+            else:
+                return "Specify an id to save (`/repoql save c1`). Run `/repoql pending` to list them."
+        match = next((it for it in items if str(it.get("id") or "").lower() == target_id.lower()), None)
+        if match is None:
+            return f"No pending capture with id `{target_id}`."
+        ok, detail = _commit_proposal(rql, match)
+        if ok:
+            kept = [it for it in items if it is not match]
+            _save_pending_captures(ctx, kept)
+            return f"Saved `{match['id']}` into RepoQL:\n{detail}"
+        return f"Could not save `{match['id']}`:\n{detail}"
+
+    if sub == "review":
+        if ctx is None or not _ctx_has_capability(ctx, "llm.side_question"):
+            return (
+                "Background concept capture requires the `llm.side_question` capability. "
+                "Grant it interactively with: `hermes plugins enable repoql`"
+            )
+        if not side_question_token:
+            return "No active session turn to review yet. Send a message first, then run `/repoql review`."
+        if not workspace:
+            return "No active RepoQL workspace detected for this session."
+        added = _run_capture_review(ctx, side_question_token, workspace, session_id=session_id, post_card=False)
+        if not added:
+            return "Reviewed this session — no new concepts or vocabulary terms met the bar."
+        return _format_capture_card(added)
+
+    if rql is None:
+        return "rql was not found on PATH. Install RepoQL from https://repoql.com/start."
+
     if sub == "uplinks":
         cmd = ["uplinks"]
     else:
@@ -653,8 +1151,18 @@ def _handle_repoql_command(raw_args: str = "", **kwargs: Any) -> str:
     proc = _run_rql(rql, cmd, cwd=workspace, timeout=15.0)
     if proc is None:
         return "Could not run rql (timed out or failed to start)."
-    output = (proc.stdout or proc.stderr or "").strip()
-    return output or f"rql exited with status {proc.returncode}."
+    output = (proc.stdout or proc.stderr or "").strip() or f"rql exited with status {proc.returncode}."
+
+    if sub != "uplinks":
+        footer: list[str] = []
+        pending = _load_pending_captures(ctx)
+        if pending:
+            footer.append(f"Pending captures: {len(pending)} (`/repoql pending`, `/repoql save <id>`)")
+        if ctx is not None and not _ctx_has_capability(ctx, "llm.side_question"):
+            footer.append("Auto-capture off: run `hermes plugins enable repoql` to grant `llm.side_question` + `conversation.cards`.")
+        if footer:
+            output = output + "\n\n" + "\n".join(footer)
+    return output
 
 
 def _parse_skill_frontmatter(skill_md: Path) -> tuple[str, str, dict[str, Any]]:
@@ -724,13 +1232,14 @@ def register(ctx: Any) -> None:
     if hasattr(ctx, "register_session_env"):
         ctx.register_session_env(["REPOQL_CWD"], _resolve_session_env)
     ctx.register_hook("transform_tool_result", _transform_tool_result)
+    ctx.register_hook("post_llm_call", _on_post_llm_call)
     ctx.register_hook("on_session_end", _on_session_cleanup)
     ctx.register_hook("on_session_delete", _on_session_cleanup)
     ctx.register_command(
         "repoql",
         _handle_repoql_command,
-        description="Show RepoQL host status (or `/repoql uplinks`)",
-        args_hint="[status|uplinks]",
+        description="RepoQL status, uplinks, and background concept/vocabulary capture",
+        args_hint="[status|uplinks|review|pending|save <id>|dismiss <id|all>]",
         busy_policy="dispatch",
     )
     _register_bundled_skills(ctx)

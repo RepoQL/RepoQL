@@ -5,12 +5,17 @@ The companion plugin for [Hermes Agent](https://github.com/NousResearch/hermes-a
 ## What it provides
 
 - **Frozen session orientation** (`register_system_prompt_section`) — injects RepoQL's workflow, URI grammar, active workspace, imported repositories, uplinks, and `.repoql/concepts/README.md` once per session without invalidating prompt caches (compensating for Hermes discarding MCP `InitializeResult.instructions`).
-- **Automatic workspace binding** (`tool_request` middleware) — injects `workspace` on `mcp__repoql__*` calls so a shared gateway, desktop, or ACP MCP server automatically targets each session's live repository while still honoring explicit `workspace`, `uplink`, and `host switch` calls.
+- **Automatic workspace binding** (`tool_request` middleware + `register_session_env`) — injects `workspace` on `mcp__repoql__*` calls and `REPOQL_CWD` into every `terminal` / `execute_code` subprocess using Hermes's task-local `session_cwd()`, preventing shared gateway sessions from targeting `~/.hermes/hermes-agent`.
 - **Repository memory hooks** (`transform_tool_result`) — surfaces vocabulary hints after file reads and concept reminders after file edits, using the local `rql` host's own once-per-session matching.
+- **Closed-loop background capture** (`post_llm_call` + `ctx.side_question` + `ctx.post_card`, opt-in) — follows Hermes's learning cadence (`review_signals`) to spot hard-won concepts or domain terms on the warm prompt cache and post a quiet card offering to save them into `concept:///` or `vocabulary:///`.
 - **Bundled skills** (`register_skill`) — registers RepoQL's 16 skills read-only under the `repoql:` namespace without copying files into your skills directory.
-- **In-session status command** — `/repoql` (and `/repoql uplinks`) checks host status directly from chat.
+- **In-session commands** — `/repoql` (status), `/repoql uplinks`, `/repoql review`, `/repoql pending`, `/repoql save <id>`, and `/repoql dismiss <id|all>`.
 
-The plugin uses Python's standard library only (zero external dependencies) and runs in both `in_process` and `plugins.isolation: host` modes.
+The plugin uses Python's standard library only (zero external dependencies). Core features work with zero extra permissions; closed-loop background capture is capability-gated (`llm.side_question` + `conversation.cards`) and stays off until granted interactively:
+
+```bash
+hermes plugins enable repoql
+```
 
 ## Install
 
