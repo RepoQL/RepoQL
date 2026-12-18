@@ -28,7 +28,7 @@
     "display": {
       "type": "boolean",
       "title": "Show RepoQL host state",
-      "description": "Draw the rql footer label, the line for a long operation and the reason a RepoQL call is slow.",
+      "description": "Show activity, uplink connectivity, login status, a dashboard shortcut and concise results in folded RepoQL groups.",
       "default": true
     }
   }
