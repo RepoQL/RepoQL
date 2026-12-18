@@ -17,7 +17,7 @@ uplinks()
 
 The result names the signed-in member, organization and accessible uplinks. It shows which are connected or offline and lists source globs when available. Use the names exactly as returned.
 
-During plugin setup, show the organization and what the user can reach. Explain that the plugin reads a shared index and cannot change the code or see local files. Offer one question they can try using a repository you actually found. If there is no organization or no accessible uplink, give the [setup and pricing guide](https://repoql.com/uplink/) and suggest checking the invited account with their team. Do not suggest that a personal trial grants access.
+During plugin setup, show the organization and what the user can reach. Explain that the plugin reads a shared index and cannot change the code or see local files. Offer one question they can try using a repository you actually found. If there is no organization or no accessible uplink, give the [setup and pricing guide](https://repoql.com/uplink/) and suggest checking the invited account with their team. For someone who wants to try their own project, offer [local setup](https://repoql.com/start/#start). Local indexing and search work offline with a coding agent running on their computer. A browser or phone chat cannot reach that local index. The Individual trial does not include Uplink.
 
 Then find what the chosen uplink holds, and scope by the addresses it returns:
 

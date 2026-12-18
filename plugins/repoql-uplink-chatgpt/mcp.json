@@ -9,7 +9,7 @@
           "auth": {
             "type": "oauth",
             "authorizationServerBase": "https://login.repoql.ai",
-            "authorizationUrl": "https://repoql.com/uplink/authorize",
+            "authorizationUrl": "https://portal.repoql.ai/api/uplink/authorize",
             "tokenUrl": "https://login.repoql.ai/oauth2/token",
             "registrationUrl": "https://login.repoql.ai/oauth2/register",
             "resource": "https://mcp.repoql.com/uplink",

@@ -133,12 +133,12 @@ class Package(unittest.TestCase):
                 for other in ('Claude', 'claude.ai', 'Cursor'):
                     self.assertNotIn(other, text)
 
-    def test_welcome_page_precedes_only_the_browser_authorization_step(self):
+    def test_portal_handles_the_browser_step_and_the_public_guide_stays_separate(self):
         guide = 'https://repoql.com/uplink/'
         auth = SERVERS['repoql-uplink']['extensions']['com.openai']['auth']
         self.assertEqual(MANIFEST['homepage'], guide)
         self.assertEqual(INTERFACE['websiteURL'], guide)
-        self.assertEqual(auth['authorizationUrl'], guide + 'authorize')
+        self.assertEqual(auth['authorizationUrl'], 'https://portal.repoql.ai/api/uplink/authorize')
         self.assertEqual(auth['authorizationServerBase'], 'https://login.repoql.ai')
         self.assertEqual(auth['registrationUrl'], 'https://login.repoql.ai/oauth2/register')
         self.assertEqual(auth['tokenUrl'], 'https://login.repoql.ai/oauth2/token')

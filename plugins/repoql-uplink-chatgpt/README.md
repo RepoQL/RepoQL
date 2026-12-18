@@ -24,7 +24,7 @@ It is read-only. Its tools are `uplinks`, `explore`, `read`, `query`, `explain` 
 
 ## What leaves your device
 
-Your questions, and the tool calls made to answer them, go to `https://mcp.repoql.com/uplink`, which relays each call to the uplink your organization hosts. The browser starts at `https://repoql.com/uplink/authorize`. Choose **Continue to sign in** and use the account your organization invited at `https://login.repoql.ai`. WorkOS returns you to the assistant. The welcome page receives the OAuth request parameters. Credentials and the resulting authorization code never pass through that page. See [Your data](https://repoql.com/docs/your-data/) and the [privacy policy](https://repoql.com/privacy/).
+Your questions, and the tool calls made to answer them, go to `https://mcp.repoql.com/uplink`, which relays each call to the uplink your organization hosts. The browser starts at the [RepoQL portal](https://portal.repoql.ai), which holds the connection request in a short-lived, signed cookie. Sign in with the account your organization invited. After sign-in, people on Free, the Individual trial or paid Individual can install RepoQL for a local coding agent or upgrade to Pro. Local use requires an agent running on your computer. Browser and phone chats use Uplink. Select **Continue to your assistant** to finish connecting. Pro and Enterprise go straight to WorkOS for authorization. WorkOS handles consent and returns you to the assistant. The guide receives a random connection reference and the wording to show for the plan. It receives no account identifiers or OAuth parameters. See [Your data](https://repoql.com/docs/your-data/) and the [privacy policy](https://repoql.com/privacy/).
 
 ## Build the ZIP
 
@@ -38,7 +38,7 @@ Upload it at <https://platform.openai.com/plugins>. `tests/test_chatgpt_uplink_p
 
 ## Before submitting
 
-Verify the [welcome page](https://repoql.com/uplink/) is live before uploading this version. Test the complete connection in the directory preview. Check that the welcome page opens, Continue leads to WorkOS, consent returns to the assistant and asking “Which RepoQL uplinks can I access?” lists the expected team. Reconnect once to check the existing grant. The issuer, client registration, resource and token endpoint stay the same.
+Deploy the [guide](https://repoql.com/uplink/) and portal endpoints before uploading this version. Test both paths in the directory preview. With a Free or Individual account, check that the guide appears after sign-in and that Continue returns to WorkOS. With a Pro or Enterprise organization, check that sign-in skips the guide, consent returns to the assistant and asking “Which RepoQL uplinks can I access?” lists the expected team. Reconnect once to check the existing grant. The issuer, client registration, resource and token endpoint stay the same.
 
 These are entered in OpenAI's dashboard or served by us. None of them belongs in the ZIP.
 
