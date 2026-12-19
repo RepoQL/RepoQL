@@ -1,6 +1,6 @@
 import type { Uplink } from '../../types'
 import type { Usage } from './usage'
-import { breakdown, credits, usageLines } from './usage'
+import { breakdown, bucketFraction, credits, usageLines } from './usage'
 import { eye } from './marks'
 import { sourceRows, uplinkState } from './stream'
 
@@ -207,7 +207,7 @@ export function usageCard(usage: Usage, busy: boolean) {
     label(492,45,plan,14,NET,true,550),
     label(28,90,headline,29,TEXT,false,630),
     label(28,115,detail,14,'#9eb8b6'),
-    pool ? bar(28,132,464,(pool.balance - pool.starting)/pool.capacity,NET) : '',
+    pool ? bar(28,132,464,bucketFraction(pool),NET) : '',
     '<path d="M28 ' + top + ' h464" stroke="#22333e"/>',
     label(28,top+30,caption,14,TEXT,false,600),
     empty ? label(28,top+63,empty,14,DIM) : '',

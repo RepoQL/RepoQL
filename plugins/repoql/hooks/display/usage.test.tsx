@@ -10,16 +10,19 @@ const personal = {checkedAt,plan:'individual',bucket,today}
 const enterprise = {checkedAt,plan:'enterprise',today}
 const result = (report:unknown) => ({stdout:JSON.stringify(report),exitCode:0,isStdoutTruncated:false})
 
-test('pools are balances, Enterprise is personal UTC spend, and an empty report is real zero', () => {
+test('pools show the percentage on the button and the balance in the pane, Enterprise shows UTC spend', () => {
   for (const plan of ['individual','pro']) {
     const value = readUsage(JSON.stringify({...personal,plan}))!
-    expect(usageLabel(value)).toBe('425.25 credits left')
-    expect(usageLabel(value,true)).toBe('425.25 cr left')
+    expect(usageLabel(value)).toBe('Credits · 85% left')
+    expect(usageLabel(value,true)).toBe('85% left')
+    expect(usageLines(value,false).headline).toBe('425.25 credits left')
     expect(usageLines(value,false).caption).toBe('21.25 credits used today · UTC')
     expect(usageCard(value,false).alt.includes('Embeddings 16')).toBe(true)
   }
   const spent = readUsage(JSON.stringify(enterprise))!
   expect(usageLabel(spent)).toBe('21.25 credits today')
+  expect(usageLabel(spent,true)).toBe('21.25 cr today')
+  expect(usageLines(spent,false).headline).toBe('21.25 credits spent today')
   expect(breakdown(spent).map(r=>r.value)).toEqual([16,5.25])
   const empty = readUsage(JSON.stringify({...enterprise,today:{...today,total:0,bySku:{}}}))!
   expect(usageLabel(empty)).toBe('0 credits today')
@@ -36,7 +39,21 @@ test('incomplete, unpriced and wrong-day figures are never shown as zero', () =>
   }
   const value=readUsage(JSON.stringify({...personal,today:null}))!
   expect(usageLines(value,false).caption).toBe('Daily breakdown unavailable')
-  expect(usageLabel(readUsage(JSON.stringify({...personal,bucket:{...bucket,balance:-5}}))!)).toBe('0 credits left')
+})
+
+test('the button respects bucket capacity and distinguishes a tiny balance from an empty one', () => {
+  const pool = (balance: number, starting = 0) =>
+    readUsage(JSON.stringify({...personal, bucket:{...bucket, balance, starting}}))!
+  expect(usageLabel(pool(-5),true)).toBe('0% left')
+  expect(usageLabel(pool(0),true)).toBe('0% left')
+  expect(usageLabel(pool(0.25),true)).toBe('<1% left')
+  expect(usageLabel(pool(128),true)).toBe('26% left')
+  expect(usageLabel(pool(500),true)).toBe('100% left')
+  const bonus = pool(700, 200)
+  expect(usageLabel(bonus,true)).toBe('100% left')
+  expect(usageLines(bonus,false).headline).toBe('700 credits left')
+  expect(usageLines(bonus,false).detail.includes('200 bonus left')).toBe(true)
+  expect(readUsage(JSON.stringify({...personal,bucket:{...bucket,capacity:0}}))).toBe(null)
 })
 
 test('cache polls on activity, fetches pool details once, drops yesterday and rejects a late reply after logout', async () => {
@@ -96,17 +113,18 @@ for (const surface of ['terminal','desktop','vscode'] as const) {
       const warm=await mount(104)
       await warm.unmount()
       const row=await mount(104)
-      expect((await row.findAll({type:'Button'})).map(n=>n.text)).toEqual(['425.25 credits left','Uplinks ?','Dashboard'])
+      expect((await row.findAll({type:'Button'})).map(n=>n.text)).toEqual(['Credits · 85% left','Uplinks ?','Dashboard'])
       await row.press({key:'usage'})
       expect(opened).toEqual(['repoql-usage'])
       await row.unmount()
       const narrow=await mount(42)
-      expect((await narrow.find({key:'usage'}))?.text).toBe('425.25 cr left')
+      expect((await narrow.find({key:'usage'}))?.text).toBe('85% left')
       await narrow.unmount()
       const pane = await $.ui.mount({plugin:'repoql',surface,component:'Pane',requestId:'repoql-usage',
         props:{title:'RepoQL usage',isFocused:true,placement:'inline',bodyColumns:55,scroll:{offset:0,bodyRows:15},view:{}}})
       const contents=(await pane.findAll({})).map(n=>n.props.alt??n.text).join(' ')
       expect(contents.includes('Embeddings')).toBe(true)
+      expect(contents.includes('425.25 credits left')).toBe(true)
       expect(contents.includes('21.25 credits used today')).toBe(true)
       expect(calls).toEqual(['rql account usage --json','rql account usage --json --breakdown'])
       await pane.unmount()

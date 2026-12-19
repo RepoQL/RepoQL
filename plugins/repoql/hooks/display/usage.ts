@@ -48,10 +48,20 @@ export function credits(value: number): string {
   return String(Number(value.toFixed(2))).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 }
 
+// Match the portal gauge. A starting grant can put the spendable balance above capacity.
+export function bucketFraction(pool: Pool) {
+  return Math.min(1, Math.max(0, pool.balance / pool.capacity))
+}
+
+function creditAmount(value: number, short = false) {
+  return credits(value) + (short ? ' cr' : value === 1 ? ' credit' : ' credits')
+}
+
 export function usageLabel(usage: Usage, short = false) {
-  const value = usage.bucket ? Math.max(0, usage.bucket.balance) : usage.today!.total
-  const unit = short ? ' cr' : value === 1 ? ' credit' : ' credits'
-  return credits(value) + unit + (usage.bucket ? ' left' : ' today')
+  if (!usage.bucket) return creditAmount(usage.today!.total, short) + ' today'
+  const percent = bucketFraction(usage.bucket) * 100
+  const remaining = percent > 0 && percent < 1 ? '<1' : Math.round(percent)
+  return (short ? '' : 'Credits · ') + remaining + '% left'
 }
 
 export function breakdown(usage: Usage) {
@@ -63,9 +73,11 @@ export function breakdown(usage: Usage) {
 
 export function usageLines(usage: Usage, busy: boolean) {
   const plan = usage.plan[0]!.toUpperCase() + usage.plan.slice(1)
-  const headline = usageLabel(usage).replace(' today', ' spent today')
-  const header = plan + ' · ' + headline
   const pool = usage.bucket
+  const headline = pool
+    ? creditAmount(Math.max(0, pool.balance)) + ' left'
+    : creditAmount(usage.today!.total) + ' spent today'
+  const header = plan + ' · ' + headline
   const detail = pool
     ? 'Capacity ' + credits(pool.capacity) + ' · Refills ' + credits(pool.refillPerDay) + ' per day' +
       (pool.starting ? ' · ' + credits(pool.starting) + ' bonus left' : '')
