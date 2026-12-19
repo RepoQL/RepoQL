@@ -3,10 +3,11 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { Account, Uplink, View } from '../../types'
 import { H, RING_W, UPLINK_W, badge, ring, uplinkMark } from './marks'
-import { CARD_W, HERO_H, NOW_H, SOURCES_SHOWN, hero, nowCard, quietCard, uplinkCard } from './pane'
+import { CARD_W, HERO_H, NOW_H, SOURCES_SHOWN, hero, nowCard, quietCard, uplinkCard, usageCard } from './pane'
 import { INITIAL, SOURCES_SQL, offline, parse, reason, sourceRows, status, step, sourcesOf, uplinkNames, uplinkState } from './stream'
 import { accountText, action, compact, hostAccount, links, localAccount, MUTED, SEA, stateOf, WARN } from './glance'
 import { caption } from './folded'
+import { UsageMeter, breakdown, credits, usageLabel, usageLines } from './usage'
 
 // A display for the host's own stream: one `rql monitor` child per session.
 // Account and uplink checks run outside rendering. No model context is changed.
@@ -34,6 +35,13 @@ const active: {name: string}[] = []
 let checkId = 0
 let lastCheck = 0
 const RECHECK_MS = 5 * 60_000
+const USAGE_PANE = 'repoql-usage'
+const meter = new UsageMeter()
+
+async function refreshUsage($: EngineInterface, details = false) {
+  const now = await $.clock.now()
+  await meter.refresh(now, details, args => $.process.run(args, {timeoutMs: 18_000}), () => $.ui.invalidate('ui.render'))
+}
 
 /** Prefer the host's local report. If it is asleep, check the CLI identity
  * once instead. Neither command starts a host. Never log identity data. */
@@ -41,17 +49,28 @@ async function checkAccount($: EngineInterface, now: View) {
   const id = ++checkId
   const pid = now.connection === 'connected' ? now.host?.pid : undefined
   let account: Account = 'unknown'
+  let scope = ''
   try {
     lastCheck = await $.clock.now()
     const argv = pid ? ['rql', 'host', 'status', '--json'] : ['rql', 'account', 'whoami', '--json']
     const {stdout} = await $.process.run(argv, {timeoutMs: 12_000})
     account = pid ? hostAccount(stdout, pid) : localAccount(stdout)
+    if (account === 'in') {
+      const report = parse(stdout)
+      const login = (pid ? report?.account : report) as {email?: string; organizationId?: string}
+      scope = JSON.stringify([login?.email, login?.organizationId])
+    }
   } catch {
     $.ui.log('RepoQL account check unavailable', {to: 'debug'})
   }
   if (id !== checkId) return
   await update($, view, current => id !== checkId || current.connection !== now.connection || hostKey(current) !== hostKey(now)
     ? current : {...current, account, uplinks: account === 'out' ? [] : current.uplinks})
+  if (id !== checkId) return
+  if (account === 'in') {
+    meter.identify(scope)
+    void refreshUsage($)
+  } else meter.clear()
   if (!pid && id === checkId && account === 'in' && now.uplinks === null) void discover($)
 }
 
@@ -135,7 +154,10 @@ async function take($: EngineInterface, text: string) {
       slowTool: current.slowTool,
       uplinks: changed ? null : current.uplinks,
     }))
-    if (changed) void checkAccount($, now)
+    if (changed) {
+      meter.clear()
+      void checkAccount($, now)
+    }
     if (!connected) {
       linkedHost = null
     } else if (key !== null && key !== linkedHost) {
@@ -177,6 +199,7 @@ async function monitor($: EngineInterface) {
 
   retryAtMs = (await $.clock.now()) + RETRY_MS
   isMonitoring = false
+  meter.clear()
   linkedHost = null
   await update($, view, (was): View => ({ ...was, connection: 'lost', operation: null, busySinceMs: null, account: 'unknown', uplinks: null }))
 }
@@ -257,6 +280,11 @@ export const register: Register = (on, options) => {
     return attached
   })
 
+  on('turn.start', async ($, e, next) => {
+    if (!e.agentId && canDraw) void refreshIfDue($)
+    return next(e)
+  })
+
   on('tool.call', { tool: REPOQL_TOOL }, async ($, e, next) => {
     if (!canDraw) return next(e)
     const work = {name: action(String(e.tool))}
@@ -312,10 +340,17 @@ export const register: Register = (on, options) => {
     const list = now.account === 'out' ? [] : now.uplinks
     const count = links(list, now.account)
     const width = e.props.bodyColumns || 80
-    const eyes = desktop && width >= 90 && list && list.length <= UPLINKS_SHOWN ? list : []
+    const usage = now.account === 'in' ? meter.current(await $.clock.now()) : null
+    const eyes = desktop && width >= (usage ? 112 : 90) && list && list.length <= UPLINKS_SHOWN ? list : []
     const login = accountText(now.account)
-    const tight = width < 54
-    const activity = compact(shown.text, Math.max(10, Math.min(36, width - (tight ? 9 : 53) - eyes.length * 3)))
+    const tight = width < (usage ? 75 : 54)
+    const credit = usage ? usageLabel(usage, width < 96) : ''
+    const creditButton = usage && <Button key="usage" label={credit} onPress={async () => {
+      void refreshUsage($, true)
+      await $.ui.open({id: USAGE_PANE, title: 'RepoQL usage', focus: true, closeOnEscape: true, columns: 55, rows: 15})
+    }} />
+    const reserve = credit ? credit.length + 5 : 0
+    const activity = compact(shown.text, Math.max(10, Math.min(36, width - (tight ? 9 : 53) - reserve - eyes.length * 3)))
     const pending = now.account === 'checking' || now.account === 'unknown'
     const title = tight || pending ? '' : now.account === 'out' ? '○ ' : '✓ '
     const mark = desktop && pct != null
@@ -329,6 +364,7 @@ export const register: Register = (on, options) => {
         <Box alignItems="center" gap={1}>
           {mark}
           <Text color={shown.color} wrap="truncate-end">{desktop && pct != null && pct < 100 ? activity.replace(/ \d+%$/, '') : activity}</Text>
+          {tight && creditButton}
         </Box>
         {eyes.map(each => (
           <Box key={'label:' + each.name} display="none" hover={{scope: hoverScope(each.name), display:'flex'}}>
@@ -337,6 +373,7 @@ export const register: Register = (on, options) => {
         ))}
         <Box alignItems="center" gap={1}>
           <Text color={now.account === 'out' ? WARN : pending ? MUTED : SEA}>{title + login}</Text>
+          {!tight && creditButton}
           {eyes.map(each => (
             <Box key={'uplink:' + each.name} hover={{scope: hoverScope(each.name)}}>
               <Svg source={uplinkMark(each.state === 'online')} alt={'uplink ' + each.name + ' · ' + uplinkState(each)} width={UPLINK_W} height={H} />
@@ -368,6 +405,32 @@ export const register: Register = (on, options) => {
         revealed = first
         $.ui.invalidate('ui.render')
       }} />
+    </Box>
+  })
+
+  on('ui.render', { component: 'Pane', requestId: USAGE_PANE }, async ($, e) => {
+    const { Box, Text, ...rest } = $.ui.resolve(e)
+    const Svg = (rest as { Svg?: any }).Svg
+    const now = await read($, view)
+    const usage = now.account === 'in' ? meter.current(await $.clock.now()) : null
+    if (!usage) return <Text dimColor>Usage unavailable</Text>
+    if (Svg && e.surface !== 'terminal') {
+      const info = usageCard(usage, meter.busy)
+      return <Box justifyContent="center" width="100%">
+        <Svg source={info.source} alt={info.alt} width={CARD_W} height={info.height} />
+      </Box>
+    }
+    const {header, detail, caption, footer} = usageLines(usage, meter.busy)
+    const rows = breakdown(usage)
+    return <Box flexDirection="column">
+      <Text bold color={SEA}>{header}</Text>
+      <Text>{detail}</Text>
+      <Text bold>{caption}</Text>
+      {rows.map(row => <Box key={row.name} justifyContent="space-between">
+        <Text>{row.name}</Text><Text>{credits(row.value)}</Text>
+      </Box>)}
+      {usage.today && !rows.length && <Text dimColor>No usage reported yet</Text>}
+      <Text dimColor>{footer}</Text>
     </Box>
   })
 

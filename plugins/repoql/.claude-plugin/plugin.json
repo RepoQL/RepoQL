@@ -28,7 +28,7 @@
     "display": {
       "type": "boolean",
       "title": "Show RepoQL host state",
-      "description": "Show activity, uplink connectivity, login status, a dashboard shortcut and concise results in folded RepoQL groups.",
+      "description": "Show activity, uplink connectivity, login status, credits, a dashboard shortcut and concise results in folded RepoQL groups.",
       "default": true
     }
   }

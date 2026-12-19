@@ -1,4 +1,6 @@
 import type { Uplink } from '../../types'
+import type { Usage } from './usage'
+import { breakdown, credits, usageLines } from './usage'
 import { eye } from './marks'
 import { sourceRows, uplinkState } from './stream'
 
@@ -182,4 +184,40 @@ ${pct === null ? '' : `<text x="46" y="46" text-anchor="middle" ${SANS} font-siz
 <text x="82" y="36" ${SANS} font-size="12" fill="${DIM}">Now</text>
 <text x="82" y="57" ${SANS} font-size="13.5" fill="${TEXT}">${esc(shown)}</text>`,
   )
+}
+
+/** A single graphic, sized to the number of reported services. Text and alt share the same reading. */
+export function usageCard(usage: Usage, busy: boolean) {
+  const { plan, headline, header, detail, caption, footer } = usageLines(usage, busy)
+  const rows = breakdown(usage)
+  const pool = usage.bucket
+  const top = pool ? 166 : 142
+  const height = top + Math.max(rows.length, usage.today ? 1 : 0) * 37 + 77
+  const label = (x: number, y: number, text: string, size = 14, color = TEXT, right = false, weight = 450) =>
+    '<text x="' + x + '" y="' + y + '" ' + SANS + ' font-size="' + size + '" fill="' + color +
+    '" font-weight="' + weight + '" text-anchor="' + (right ? 'end' : 'start') + '">' + esc(text) + '</text>'
+  const bar = (x: number, y: number, width: number, fraction: number, ink: string) =>
+    '<rect x="' + x + '" y="' + y + '" width="' + width + '" height="6" rx="3" fill="#22333e"/>' +
+    (fraction > 0 ? '<rect x="' + x + '" y="' + y + '" width="' + Math.max(1,width*Math.min(1, fraction)) + '" height="6" rx="3" fill="' + ink + '"/>' : '')
+  const empty = usage.today && !rows.length ? 'No usage reported yet' : ''
+  const content = [
+    '<rect x=".5" y=".5" width="519" height="' + (height-1) + '" rx="16" fill="' + BG + '" stroke="#163536"/>',
+    eye(25,24,32,true),
+    label(68,45,'RepoQL',15,TEXT,false,600),
+    label(492,45,plan,14,NET,true,550),
+    label(28,90,headline,29,TEXT,false,630),
+    label(28,115,detail,14,'#9eb8b6'),
+    pool ? bar(28,132,464,(pool.balance - pool.starting)/pool.capacity,NET) : '',
+    '<path d="M28 ' + top + ' h464" stroke="#22333e"/>',
+    label(28,top+30,caption,14,TEXT,false,600),
+    empty ? label(28,top+63,empty,14,DIM) : '',
+    ...rows.map(({name,value},i) => {
+      const y = top + 64 + 37*i
+      return label(28,y,name) + bar(187,y-8,205,value/usage.today!.total,'#a3baba') +
+        label(492,y,credits(value),14,TEXT,true,570)
+    }),
+    label(28,height-18,footer,12,'#91aaa8'),
+  ].join('')
+  const alt = [header, detail, caption, ...rows.map(r => r.name + ' ' + credits(r.value)), empty, footer].filter(Boolean).join('. ')
+  return {source:card(height,content),height,alt}
 }

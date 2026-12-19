@@ -76,6 +76,7 @@ For the work you use it on: **research**, **findings**, **effective-markdown**, 
 - The worktree creation and subagent notices need an `rql` with `rql worktree check --command` and `--subagent`; an older one prints nothing and the call continues.
 - **RepoQL status** shows activity, sign-in, responding uplinks and a **Dashboard** button in a single row above the prompt. Desktop and VS Code keep the dashboard eye. During indexing and imports a progress ring shows how far along the work is.
   - Select the uplink count or use `/repoql-status` to refresh and see which uplinks answered. `Uplinks…` means a check is in progress. `⚠ 1/2 uplinks` means only one answered. `Uplinks ?` means the list could not be verified. The local engine works when you are signed out.
+  - **Credits** appears for a personal login when the CLI and portal support account usage. Individual and Pro show the balance including unspent starting credits. Enterprise shows your reported credits spent today across workspaces, in UTC. Click the figure for a breakdown by service. Daily totals update hourly. The mod checks on activity at most every 15 minutes and fetches pool details on demand.
   - **Dashboard** opens the running host in a browser. If no host is running, the first local RepoQL call will start it.
   - A finished group of only RepoQL lookups can show one compact result, such as a caller in another repository or incomplete coverage. **Show calls** unfolds the original rows. Mixed, active, failed and expanded groups stay as Claude draws them.
   - The display leaves model inputs and results alone. Turn it off with **Show RepoQL host state** in the plugin settings.
@@ -83,6 +84,10 @@ For the work you use it on: **research**, **findings**, **effective-markdown**, 
 The three example states below use the desktop eye and progress ring. The account can be signed out while the local index stays ready.
 
 ![RepoQL status in three states](docs/glance.png)
+
+The credit button opens a separate pane. These examples show a Pro pool and Enterprise spend.
+
+![Credit balances and personal daily usage](docs/usage.png)
 
 A folded group can surface a reference in a different repository. Here the worker is in an example repository.
 
@@ -96,7 +101,7 @@ Vocabulary hints require a host and CLI with `rql vocabulary hints` support. Eac
 
 - **The MCP launcher** (`scripts/rql-mcp`, or `scripts/rql-mcp.cmd` on Windows) runs `rql mcp` from `~/.local/bin` or `%LOCALAPPDATA%\rql`. It never downloads or installs anything.
 - **The hooks** are shell scripts (PowerShell on Windows without Git Bash) that call the local `rql` binary and nothing else. The session-start hook runs `rql uplinks` to list the uplinks your account can reach; when you are signed in, `rql` answers that by contacting RepoQL's account service.
-- **The host display** reads the local `rql monitor` stream and `rql host status --json`. If there is no host, `rql account whoami --json` checks your credentials with RepoQL. Uplink checks use `rql uplinks` and `rql query --uplink` to contact RepoQL’s account and uplink services. Only the button runs `rql dashboard`. Folded rows use results already in the conversation.
+- **The host display** reads the local `rql monitor` stream and `rql host status --json`. If there is no host, `rql account whoami --json` checks your credentials with RepoQL. Uplink checks use `rql uplinks` and `rql query --uplink` to contact RepoQL’s account and uplink services. For a personal login, `rql account usage --json` reads your credit totals from the portal. No code or prompts are sent for this check. Only the button runs `rql dashboard`. Folded rows use results already in the conversation.
 
 ### What leaves your machine
 

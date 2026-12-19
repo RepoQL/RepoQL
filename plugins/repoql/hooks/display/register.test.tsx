@@ -153,7 +153,7 @@ test('the status pane says the state, the work under way, what each uplink holds
     'test-offline: never connected',
   ])
   await desktop.press({ key: 'dashboard' })
-  expect(ran.map(argv => argv[1]).sort()).toEqual(['dashboard','host','query','query','uplinks'])
+  expect(ran.map(argv => argv[1]).sort()).toEqual(['account','dashboard','host','query','query','uplinks'])
   await desktop.unmount()
 
   // the host goes: the pane says how it comes back, and has no dashboard to open
