@@ -1,6 +1,18 @@
 # RepoQL
 
-Local-first codebase index, SQL queries, and hybrid semantic search for AI coding agents — over both CLI (`rql`) and MCP.
+RepoQL is a local MCP server for codebase indexing and semantic code search. It runs on your machine and works with Claude Code, Codex, Cursor and other coding agents.
+
+Ask **“What happens to a user’s CLI tokens when they sign out?”** In [this example](https://repoql.com/docs/this-code/find-a-behaviour/), the agent learns the project’s names for those tokens and finds the six lines that revoke them.
+
+- [Search across repositories](https://repoql.com/docs/tools/import/) to find code outside the current checkout.
+- [Query the code graph with SQL](https://repoql.com/docs/tools/query/) to count symbols and inspect relationships.
+- [Keep project rules in Git](https://repoql.com/docs/concepts/) so the next agent sees them when it works on the same code.
+
+The [local engine is free](https://repoql.com/pricing/#free-plan) and works without an account. [Cloud features](https://repoql.com/docs/your-data/) send selected content for processing.
+
+[Compare code search tools on three eShop questions](docs/compare-code-search.md)
+
+[Guide for agents](https://repoql.com/llms.txt) · [Setup instructions for agents](https://repoql.com/start/llms.txt)
 
 [Website](https://repoql.com) · [Docs](https://repoql.com/docs/) · [Pricing](https://repoql.com/pricing/) · [Security](https://repoql.com/docs/security/) · [Changelog](https://repoql.com/changelog/)
 
@@ -33,6 +45,12 @@ Only need your organization's shared indexes, with nothing installed locally? In
 ```
 
 **Any other agent, or standalone:**
+
+**Homebrew (macOS / Linux)**
+
+```sh
+brew install repoql/tap/rql
+```
 
 **macOS / Linux**
 
@@ -98,7 +116,7 @@ All prices in USD, billed monthly. See [repoql.com/pricing](https://repoql.com/p
 | **Free** | **$0 forever** | Local engine (indexing, local semantic search, symbol reads, SQL queries, git history, CLI & MCP), up to 2 repository imports, no account or card required |
 | **Individual** | **$10 / month** | 14-day free trial (no card); cloud embeddings, reranking, cited `explain`, unlimited imports, 5,000 credits/month pool |
 | **Pro** | **$15 / seat / month** | Team billing, 10,000 credits/seat/month pool, 1 self-hosted Uplink host on your infrastructure |
-| **Enterprise** | **$200 / month + usage** | Unlimited members, SSO & directory sync, 20 Uplink hosts on your infrastructure, metered cloud usage at published credit rates ($0.01/credit) |
+| **Enterprise** (coming soon) | **$200 / month + usage** | Unlimited members, SSO & directory sync, 20 Uplink hosts on your infrastructure, metered cloud usage at published credit rates ($0.01/credit) |
 
 ## Security, privacy, and licensing
 
