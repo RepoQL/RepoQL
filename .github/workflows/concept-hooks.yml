@@ -18,6 +18,7 @@ on:
       - "plugins/repoql-opencode/**"
       - "plugins/repoql-antigravity/**"
       - "plugins/repoql-uplink-antigravity/**"
+      - "plugins/repoql-uplink-chatgpt/**"
       - "package.json"
   push:
     branches: [main]
@@ -37,6 +38,7 @@ on:
       - "plugins/repoql-opencode/**"
       - "plugins/repoql-antigravity/**"
       - "plugins/repoql-uplink-antigravity/**"
+      - "plugins/repoql-uplink-chatgpt/**"
       - "package.json"
 
 permissions:
@@ -57,6 +59,7 @@ jobs:
       - run: python3 -m unittest discover -s tests -p 'test_antigravity_plugin.py'
       - run: python3 -m unittest discover -s tests -p 'test_uplink_antigravity_plugin.py'
       - run: python3 -m unittest discover -s tests -p 'test_inlined_skills.py'
+      - run: python3 -m unittest discover -s tests -p 'test_chatgpt_uplink_plugin.py'
 
   # On Windows every hook runs as PowerShell, and the launcher cases start each
   # hook command under Windows PowerShell, PowerShell 7, Git Bash and cmd.exe.

@@ -16,7 +16,7 @@ The [local engine is free](https://repoql.com/pricing/#free-plan) and works with
 
 [Website](https://repoql.com) · [Docs](https://repoql.com/docs/) · [Pricing](https://repoql.com/pricing/) · [Security](https://repoql.com/docs/security/) · [Changelog](https://repoql.com/changelog/)
 
-[Claude Code plugin](plugins/repoql/README.md) · [Antigravity plugin](plugins/repoql-antigravity/README.md) · [Codex plugin](plugins/repoql-codex/README.md) · [Cursor plugin](plugins/repoql-cursor/README.md) · [Uplink plugin](plugins/repoql-uplink/README.md) · [OpenCode plugin](plugins/repoql-opencode/README.md)
+[Claude Code plugin](plugins/repoql/README.md) · [Antigravity plugin](plugins/repoql-antigravity/README.md) · [Codex plugin](plugins/repoql-codex/README.md) · [Cursor plugin](plugins/repoql-cursor/README.md) · [Uplink plugin](plugins/repoql-uplink/README.md) · [Uplink for ChatGPT](plugins/repoql-uplink-chatgpt/README.md) · [OpenCode plugin](plugins/repoql-opencode/README.md)
 
 ## Install
 
