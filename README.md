@@ -1,6 +1,18 @@
 # RepoQL
 
-Queryable code intelligence for AI coding agents.
+RepoQL is a local MCP server for codebase indexing and semantic code search. It runs on your machine and works with Claude Code, Codex, Cursor and other coding agents.
+
+Ask **“What happens to a user’s CLI tokens when they sign out?”** In [this example](https://repoql.com/docs/this-code/find-a-behaviour/), the agent learns the project’s names for those tokens and finds the six lines that revoke them.
+
+- [Search across repositories](https://repoql.com/docs/tools/import/) to find code outside the current checkout.
+- [Query the code graph with SQL](https://repoql.com/docs/tools/query/) to count symbols and inspect relationships.
+- [Keep project rules in Git](https://repoql.com/docs/concepts/) so the next agent sees them when it works on the same code.
+
+The [local engine is free](https://repoql.com/pricing/#free-plan) and works without an account. [Cloud features](https://repoql.com/docs/your-data/) send selected content for processing.
+
+[Compare code search tools on three eShop questions](docs/compare-code-search.md)
+
+[Guide for agents](https://repoql.com/llms.txt) · [Setup instructions for agents](https://repoql.com/start/llms.txt)
 
 [Official website](https://repoql.com) · [Claude Code plugin](plugins/repoql/README.md) · [Antigravity plugin](plugins/repoql-antigravity/README.md) · [Codex plugin](plugins/repoql-codex/README.md) · [Cursor plugin](plugins/repoql-cursor/README.md) · [Uplink plugin](plugins/repoql-uplink/README.md) · [Uplink for ChatGPT](plugins/repoql-uplink-chatgpt/README.md) · [OpenCode plugin](plugins/repoql-opencode/README.md)
 
