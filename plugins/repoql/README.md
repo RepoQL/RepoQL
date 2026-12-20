@@ -74,12 +74,24 @@ For the work you use it on: **research**, **findings**, **effective-markdown**, 
 - **PreToolUse and PostToolUse (Bash `git worktree add`)** — tells the agent that created a git worktree the RepoQL address the host mounted it under. A Bash command without `worktree add` in it starts no `rql` process.
 - **SubagentStart** — tells a subagent that starts in a sibling git worktree the RepoQL address of that worktree, before its first prompt.
 - The worktree creation and subagent notices need an `rql` with `rql worktree check --command` and `--subagent`; an older one prints nothing and the call continues.
-- **Host display (Claude Code terminal and desktop Code tab)** — shows the person what the RepoQL host is doing, without a tool call. It reads `rql monitor --jsonl --progress`, never starts a host, and changes nothing the agent reads.
-  - **Desktop:** a small `rql` badge sits above the prompt, with the dashboard's eye in it and a **Details** button beside it. Before the button sits a small eye for each uplink your account can reach, lit while that uplink answers and grey while it does not. Pointing at one shows its name and state. With more than five uplinks, one eye and a count replace them, and pointing at it shows how many are online. While an import or the first indexing of a repository runs, the badge becomes a ring that fills, with the work named beside it: `importing github://sharkdp/bat`. With no host running the eye goes grey and the badge reads `no host`.
-  - **Status pane:** **Details** opens a pane that says whether RepoQL is ready, working or not running, names the work under way with its percentage, has a card for each uplink with whether it answers and the sources it holds (counted by scheme, such as `github:// × 35`, when there are more than eight); with more than five uplinks, those online come first and the rest share one short card, and has the button that opens the dashboard. It shows the host's release, and how many files are ready to search once the host has said so; a host that was already settled when the session connected has not.
-  - **Terminal:** a dim label in the prompt footer names RepoQL and its state (`rql · ready`, `rql · working 21%`, `rql · not running`), and ends in an underlined `dashboard` link once the host has given one. The same work is named in one line above the prompt. The terminal has no status pane.
-  - **Both:** a RepoQL call that has run for ten seconds names itself beside the spinner. The host's own housekeeping and other sessions' worktrees are never shown.
-  - It needs `rql` 1.7.13 or later; an older one shows only the resting state. Turn it off with the plugin's **Show RepoQL host state** option.
+- **RepoQL status** shows activity, sign-in, responding uplinks and a **Dashboard** button in a single row above the prompt. Desktop and VS Code keep the dashboard eye. During indexing and imports a progress ring shows how far along the work is.
+  - Select the uplink count or use `/repoql-status` to refresh and see which uplinks answered. `Uplinks…` means a check is in progress. `⚠ 1/2 uplinks` means only one answered. `Uplinks ?` means the list could not be verified. The local engine works when you are signed out.
+  - **Credits** appears for a personal login when the CLI and portal support account usage. Individual and Pro show the percentage of bucket capacity left, capped at 100%. Click to see the balance and any unspent starting credits. Enterprise shows your reported credits spent today across workspaces, in UTC. Click the figure for a breakdown by service. Daily totals update hourly. The mod checks on activity at most every 15 minutes and fetches pool details on demand.
+  - **Dashboard** opens the running host in a browser. If no host is running, the first local RepoQL call will start it.
+  - A finished group of only RepoQL lookups can show one compact result, such as a caller in another repository or incomplete coverage. **Show calls** unfolds the original rows. Mixed, active, failed and expanded groups stay as Claude draws them.
+  - The display leaves model inputs and results alone. Turn it off with **Show RepoQL host state** in the plugin settings.
+
+The three example states below use the desktop eye and progress ring. The account can be signed out while the local index stays ready.
+
+![RepoQL status in three states](docs/glance.png)
+
+The credit button opens a separate pane. These examples show a Pro pool and Enterprise spend.
+
+![Credit balances and personal daily usage](docs/usage.png)
+
+A folded group can surface a reference in a different repository. Here the worker is in an example repository.
+
+![A worker references Refresh](docs/folded.png)
 
 Vocabulary hints require a host and CLI with `rql vocabulary hints` support. Each read can add up to five complete definitions within 2,000 characters. The hook considers the first 65,536 Unicode characters of text, skips errors and image-only results, and does not parse shell reads such as `cat` or `sed`. An older CLI reports a diagnostic and the read continues.
 
@@ -89,7 +101,7 @@ Vocabulary hints require a host and CLI with `rql vocabulary hints` support. Eac
 
 - **The MCP launcher** (`scripts/rql-mcp`, or `scripts/rql-mcp.cmd` on Windows) runs `rql mcp` from `~/.local/bin` or `%LOCALAPPDATA%\rql`. It never downloads or installs anything.
 - **The hooks** are shell scripts (PowerShell on Windows without Git Bash) that call the local `rql` binary and nothing else. The session-start hook runs `rql uplinks` to list the uplinks your account can reach; when you are signed in, `rql` answers that by contacting RepoQL's account service.
-- **The host display** runs local `rql monitor` and `rql dashboard` (localhost only). When you are signed in, it also runs `rql uplinks` and `rql query --uplink` to show uplink status and sources, which contacts RepoQL's account and uplink services.
+- **The host display** reads the local `rql monitor` stream and `rql host status --json`. If there is no host, `rql account whoami --json` checks your credentials with RepoQL. Uplink checks use `rql uplinks` and `rql query --uplink` to contact RepoQL’s account and uplink services. For a personal login, `rql account usage --json` reads your credit totals from the portal. No code or prompts are sent for this check. Only the button runs `rql dashboard`. Folded rows use results already in the conversation.
 
 ### What leaves your machine
 
@@ -101,6 +113,8 @@ RepoQL indexes, parses and queries your code on your machine. What can leave it 
 | Always, signed in or not | `downloads.repoql.ai` | A request for the latest release pointer. A newer release is downloaded and applied after its signature and SHA-256 are verified. | Set `update.check` or `update.apply` to `false` in your user configuration (see `help:///commands/update.md`) |
 | Signed in | `api.repoql.ai` | The text RepoQL embeds, reranks or explains: summaries and chunks of the files it indexes, and your queries | Stay signed out. Embeddings are then computed locally, and reranking and cloud explain are off. |
 | Signed in | `api.repoql.ai` | One usage record per tool call: the tool, its outcome, timings, its parameter values as you typed them, the `rql` version, OS, architecture and a random installation ID. No file content. | `DO_NOT_TRACK=1`, or set `telemetry.enabled` to `false`. Set `telemetry.params` to `false` to keep the names and outcomes but drop the values. |
+| Signed in with a personal login, while you work in Claude Code | `portal.repoql.ai` | An authenticated request for your credit balance and today's usage total, at most every 15 minutes. Opening the Credits pane also asks for today's usage by service. No code, prompts or queries. | Stay signed out |
+| Signed in, when no RepoQL host is running | RepoQL's account service | A request that checks the sign-in stored on your machine, on activity about every 5 minutes and when you open the status pane. No code, prompts or queries. | Stay signed out |
 | When you run `rql feedback` | `api.repoql.ai` | Your message and host diagnostics, including the workspace path | Don't run it |
 | When you import or connect a source | The source you name, such as GitHub or an S3 bucket | Requests to read that source | Don't import it |
 | When you use an uplink | `mcp.repoql.com` and `portal.repoql.ai` | The tool calls you route to that uplink | Don't name an uplink |

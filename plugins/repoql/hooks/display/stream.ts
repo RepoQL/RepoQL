@@ -10,7 +10,9 @@ export const INITIAL: View = {
   busySinceMs: null,
   version: null,
   files: null,
-  dashboard: null,
+  account: 'checking',
+  failed: 0,
+  starting: false,
   uplinks: null,
   slowTool: null,
 }
@@ -21,13 +23,14 @@ export const INITIAL: View = {
  */
 export const SOURCES_SQL = "SELECT COLUMNS(c -> c IN ('uri', 'source_uri')) AS uri, file_count FROM Filesystems WHERE scheme <> 'help' AND file_count > 0"
 
-/** The rows of what `rql query` prints for SOURCES_SQL: a summary line, a tab-separated header, then a row per source; null when the header is not there. */
+/** The rows of what `rql query` prints for SOURCES_SQL: a summary line, a tab-separated header, then a row per source, or the query service's explicit empty answer. */
 export function sourcesOf(stdout: string): Source[] | null {
   const lines = stdout.split('\n')
   const header = lines.findIndex(each => each.trim() === 'uri\tfile_count')
 
   if (header < 0) {
-    return null
+    // A successful empty query omits the TSV header. The probe checked the exit code.
+    return lines.some(line => line.trim().startsWith('Query executed successfully; no rows matched.')) ? [] : null
   }
 
   const sources: Source[] = []
@@ -78,7 +81,7 @@ const percentOf = (done: unknown, total: unknown) => {
   const all = number(total)
   const complete = number(done)
 
-  return all === null || complete === null || all <= 0 ? null : Math.min(100, Math.floor((complete * 100) / all))
+  return all === null || complete === null || all <= 0 ? null : Math.max(0, Math.min(100, Math.floor((complete * 100) / all)))
 }
 
 /**
@@ -129,7 +132,7 @@ export function parse(line: string): Record<string, unknown> | null {
  */
 export function step(was: View, record: Record<string, unknown>, nowMs: number): Step {
   if (record.type === 'monitor.connection' && (record.state === 'waiting' || record.state === 'lost')) {
-    return { view: { ...was, operation: null, busySinceMs: null, connection: record.state }, notice: null }
+    return { view: { ...was, operation: null, busySinceMs: null, connection: record.state, failed: 0, starting: false }, notice: null }
   }
 
   const pid = number(record.host_pid)
@@ -142,7 +145,7 @@ export function step(was: View, record: Record<string, unknown>, nowMs: number):
 
     if (!isSameHost) {
       notice = was.host === null ? null : 'RepoQL host restarted'
-      view = { ...view, operation: null, busySinceMs: null, version: null, files: null, host: { pid, startedAtUnixMs } }
+      view = { ...view, operation: null, busySinceMs: null, version: null, files: null, failed: 0, starting: false, account: 'checking', uplinks: null, host: { pid, startedAtUnixMs } }
     }
 
     if (view.connection !== 'connected') {
@@ -154,11 +157,17 @@ export function step(was: View, record: Record<string, unknown>, nowMs: number):
     view = { ...view, version: record.version }
   }
 
-  if (record.signal !== 'progress') {
-    return { view, notice }
-  }
+  if (record.signal !== 'progress' && record.signal !== 'hello') return { view, notice }
 
   const files = number(record.registry_complete)
+  const failed = number(record.registry_failed)
+  if (failed !== null && failed !== view.failed) view = { ...view, failed }
+  if (record.signal === 'hello') {
+    const total = number(record.registry_total)
+    const starting = total !== null && total > (files ?? 0) + (failed ?? 0)
+    return { view: { ...view, starting, files: files ?? view.files }, notice }
+  }
+  if (view.starting) view = { ...view, starting: false }
 
   if (files !== null && files !== view.files) {
     view = { ...view, files }
@@ -230,7 +239,7 @@ export function status(view: View): Status {
   }
 
   return {
-    state: view.operation === null ? 'Ready' : 'Working',
+    state: view.operation !== null ? 'Working' : view.starting ? 'Starting' : view.failed ? 'Check index' : 'Ready',
     fact: view.files === null ? '' : `${grouped(view.files)} files ready to search`,
     release: view.version === null ? '' : `rql ${view.version}`,
     isAwake: true,
