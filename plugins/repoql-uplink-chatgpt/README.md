@@ -1,6 +1,6 @@
 # RepoQL Uplink for ChatGPT and Codex
 
-Your organization's shared RepoQL indexes, from one remote connection. Nothing is installed on your device.
+Use the plugin to ask questions about code your team has indexed. [See how Uplink works and what it costs](https://repoql.com/uplink/).
 
 An uplink is a RepoQL index your organization hosts. This plugin connects ChatGPT, or Codex, to the single endpoint that reaches every uplink your account can access. It can then search, read and explain your team's repositories without a clone.
 
@@ -24,7 +24,7 @@ It is read-only. Its tools are `uplinks`, `explore`, `read`, `query`, `explain` 
 
 ## What leaves your device
 
-Your questions, and the tool calls made to answer them, go to `https://mcp.repoql.com/uplink`, which relays each call to the uplink your organization hosts. Sign-in goes to `https://login.repoql.ai`. See [Your data](https://repoql.com/docs/your-data/) and the [privacy policy](https://repoql.com/privacy/).
+Your questions, and the tool calls made to answer them, go to `https://mcp.repoql.com/uplink`, which relays each call to the uplink your organization hosts. The browser starts at [RepoQL sign-in](https://login.repoql.ai). Shared Uplink sign-ins go through the [RepoQL portal](https://portal.repoql.ai), which holds the connection request in a short-lived, signed cookie. Sign in with the account your organization invited. After sign-in, people on Free, the Individual trial or paid Individual can install RepoQL for a local coding agent or upgrade to Pro. Local use requires an agent running on your computer. Browser and phone chats use Uplink. Select **Continue to your assistant** to finish connecting. Pro and Enterprise go straight to WorkOS for authorization. WorkOS handles consent and returns you to the assistant. The guide receives a random connection reference and the wording to show for the plan. It receives no account identifiers or OAuth parameters. See [Your data](https://repoql.com/docs/your-data/) and the [privacy policy](https://repoql.com/privacy/).
 
 ## Build the ZIP
 
@@ -37,6 +37,8 @@ cd plugins/repoql-uplink-chatgpt && zip -r ../../repoql-uplink.zip . -x README.m
 Upload it at <https://platform.openai.com/plugins>. `tests/test_chatgpt_uplink_plugin.py` checks the manifest against the directory's published limits before you do.
 
 ## Before submitting
+
+Check the [guide](https://repoql.com/uplink/) and the shared sign-in flow before uploading this version. Test both paths in the directory preview. With a Free or Individual account, check that the guide appears after sign-in and that Continue returns to WorkOS. With a Pro or Enterprise organization, check that sign-in skips the guide, consent returns to the assistant and asking “Which RepoQL uplinks can I access?” lists the expected team. Reconnect once to check the existing grant. The issuer, client registration, resource and token endpoint stay the same.
 
 These are entered in OpenAI's dashboard or served by us. None of them belongs in the ZIP.
 
