@@ -1,4 +1,4 @@
-import type { View } from '../../types'
+import type { Source, Uplink, View } from '../../types'
 
 /** A progress line is for work the person had time to notice. */
 export const BAND_AFTER_MS = 10_000
@@ -11,7 +11,63 @@ export const INITIAL: View = {
   version: null,
   files: null,
   dashboard: null,
+  uplinks: null,
   slowTool: null,
+}
+
+/**
+ * The query each uplink is asked: its sources, without the help every host carries. An uplink can run any rql
+ * release, and the address column is uri from 1.7.20 and source_uri before it, so COLUMNS picks whichever it has.
+ */
+export const SOURCES_SQL = "SELECT COLUMNS(c -> c IN ('uri', 'source_uri')) AS uri, file_count FROM Filesystems WHERE scheme <> 'help' AND file_count > 0"
+
+/** The rows of what `rql query` prints for SOURCES_SQL: a summary line, a tab-separated header, then a row per source; null when the header is not there. */
+export function sourcesOf(stdout: string): Source[] | null {
+  const lines = stdout.split('\n')
+  const header = lines.findIndex(each => each.trim() === 'uri\tfile_count')
+
+  if (header < 0) {
+    return null
+  }
+
+  const sources: Source[] = []
+
+  for (const each of lines.slice(header + 1)) {
+    const [uri, files] = each.split('\t')
+    const count = Number(files)
+
+    if (each.trim() === '' || uri === undefined || !Number.isFinite(count)) {
+      break
+    }
+
+    sources.push({ uri: uri === 'file://' ? 'workspace' : uri, files: count })
+  }
+
+  return sources
+}
+
+/** Why an uplink did not answer, in a few words a person can act on. */
+export function offline(said: string) {
+  return /never connected/i.test(said) ? 'Never connected' : 'Not answering'
+}
+
+/** The names in what `rql uplinks` prints: `Accessible uplinks: a, b`, or `No accessible uplinks.`; null when it says neither. */
+export function uplinkNames(stdout: string): string[] | null {
+  const said = stdout.split('\n').map(each => each.trim())
+
+  if (said.includes('No accessible uplinks.')) {
+    return []
+  }
+
+  const names = said.find(each => each.startsWith('Accessible uplinks: '))
+
+  return names === undefined
+    ? null
+    : names
+        .slice('Accessible uplinks: '.length)
+        .split(',')
+        .map(each => each.trim())
+        .filter(each => each !== '')
 }
 
 export type Step = { view: View; notice: string | null }
@@ -179,4 +235,60 @@ export function status(view: View): Status {
     release: view.version === null ? '' : `rql ${view.version}`,
     isAwake: true,
   }
+}
+
+/** An uplink's state in a few lowercase words: `online · 3 sources`, `never connected`, `checking`. */
+export function uplinkState(uplink: Uplink) {
+  if (uplink.state !== 'online') {
+    return uplink.state === 'checking' ? 'checking' : uplink.reason.toLowerCase()
+  }
+
+  const count = uplink.sources.length
+
+  return count === 0 ? 'online · no sources' : `online · ${count} ${count === 1 ? 'source' : 'sources'}`
+}
+
+/** Many uplinks in a few words, each count only when it has any: `6 online · 2 not answering`. */
+export function uplinksSummary(uplinks: readonly Uplink[]) {
+  const count = (state: Uplink['state']) => uplinks.filter(each => each.state === state).length
+  const parts: [number, string][] = [
+    [count('online'), 'online'],
+    [count('offline'), 'not answering'],
+    [count('checking'), 'checking'],
+  ]
+
+  return parts
+    .filter(([each]) => each > 0)
+    .map(([each, word]) => `${each} ${word}`)
+    .join(' · ')
+}
+
+/** A line of an uplink's card: a source, or a scheme and how many of its sources there are; with their files. */
+export type SourceRow = { label: string; files: number }
+
+/**
+ * The lines an uplink's card lists. Up to `room` sources are each a line; more
+ * are counted by scheme (`github:// × 35`), the workspace first and the largest
+ * scheme next, a scheme of one still named by its source.
+ */
+export function sourceRows(sources: readonly Source[], room: number): SourceRow[] {
+  if (sources.length <= room) {
+    return sources.map(each => ({ label: each.uri, files: each.files }))
+  }
+
+  const schemes = new Map<string, Source[]>()
+
+  for (const each of sources) {
+    const at = each.uri.indexOf('://')
+    const scheme = at < 0 ? each.uri : each.uri.slice(0, at + 3)
+
+    schemes.set(scheme, [...(schemes.get(scheme) ?? []), each])
+  }
+
+  return [...schemes.entries()]
+    .sort(([a, these], [b, those]) => Number(b === 'workspace') - Number(a === 'workspace') || those.length - these.length || a.localeCompare(b))
+    .map(([scheme, members]) => ({
+      label: members.length === 1 ? members[0]!.uri : `${scheme} × ${members.length}`,
+      files: members.reduce((sum, each) => sum + each.files, 0),
+    }))
 }

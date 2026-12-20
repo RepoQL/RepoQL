@@ -10,15 +10,21 @@ from hook_support import IMPLEMENTATIONS, POWERSHELL_FILE, ROOT, argv, context_o
 INVITATION = 'Use the import tool whenever you like to add more.'
 CONCEPTS = 'concept:///** holds the concepts of this repository and its imports.'
 HARNESSES = ('repoql', 'repoql-codex', 'repoql-cursor')
+# Antigravity has a bash hook only.
+SCRIPTS = [(harness, extension) for harness in HARNESSES for extension in ('sh', 'ps1')] + [('repoql-antigravity', 'sh')]
 # The fake runs the hook's own SQL over a mount table, so the cases below hold the query's filter and not only
 # the rendering. SQLite stands in for DuckDB; the two functions it lacks are registered with DuckDB's meaning.
 # A legacy host has no Filesystems.kind, so it rejects the listing query and answers only the roster. A busy host,
 # still starting or sweeping, lets the listing pass its deadline and answers the roster; a silent one answers neither.
 # An unreachable host is one rql's probe found no host listening for, and rql says so in those words.
+# The address column is uri from rql 1.7.20 and source_uri before it; the hooks pick it with DuckDB's COLUMNS
+# lambda, which the fake resolves to the one address column its table has. Any other reference to the column
+# fails here as it does in DuckDB.
 FAKE_RQL = r'''
-import os, sqlite3, sys
+import os, re, sqlite3, sys
 args = sys.argv[1:]
 mode = os.environ['IMPORT_TEST_MODE']
+address = 'source_uri' if mode in ('legacy', 'listed-before-rename') else 'uri'
 if args[:1] != ['query']:
     sys.exit(1 if args[:1] == ['uplinks'] else 0)
 if mode == 'unreachable':
@@ -55,13 +61,25 @@ db.create_function('concat_ws', -1, lambda separator, *parts: separator.join(str
 db.execute('CREATE TABLE Files (uri, extension, name)')
 db.executemany('INSERT INTO Files VALUES (?, ?, ?)', FILES)
 if mode == 'legacy':
-    db.execute('CREATE TABLE Filesystems (scheme, authority, path_prefix, source_uri)')
+    db.execute(f'CREATE TABLE Filesystems (scheme, authority, path_prefix, {address})')
     db.executemany('INSERT INTO Filesystems VALUES (?, ?, ?, ?)', [mount[1:] for mount in MOUNTS])
 else:
-    db.execute('CREATE TABLE Filesystems (kind, scheme, authority, path_prefix, source_uri)')
-    db.executemany('INSERT INTO Filesystems VALUES (?, ?, ?, ?, ?)', MOUNTS if mode in ('listed', 'busy') else MOUNTS[:6])
+    db.execute(f'CREATE TABLE Filesystems (kind, scheme, authority, path_prefix, {address})')
+    db.executemany('INSERT INTO Filesystems VALUES (?, ?, ?, ?, ?)',
+                   MOUNTS if mode.startswith('listed') or mode == 'busy' else MOUNTS[:6])
+if mode == 'listed-with-concepts':
+    db.execute('ALTER TABLE Filesystems ADD COLUMN universal_concept')
+    db.execute("INSERT INTO Filesystems VALUES ('connector', 'workos', 'test', '', 'workos://test', NULL)")
+    db.execute("UPDATE Filesystems SET universal_concept = 'Trace changes to an identity.' WHERE scheme = 'workos'")
+    db.execute("UPDATE Filesystems SET universal_concept = 'Never announce this.' WHERE scheme = 'github'")
+sql = re.sub(r"COLUMNS\(c -> c IN \('uri', 'source_uri'\)\)", address, args[1])
+# DuckDB's UNION ALL BY NAME adds just the missing column. Resolve that syntax for SQLite.
+fallback = "(SELECT * FROM Filesystems UNION ALL BY NAME SELECT CAST(NULL AS VARCHAR) AS universal_concept WHERE FALSE)"
+if fallback in sql:
+    sql = sql.replace(fallback, 'Filesystems' if mode == 'listed-with-concepts'
+                      else '(SELECT *, NULL AS universal_concept FROM Filesystems)')
 try:
-    rows = db.execute(args[1]).fetchall()
+    rows = db.execute(sql).fetchall()
 except sqlite3.Error as error:
     print(error, file=sys.stderr)
     sys.exit(1)
@@ -94,6 +112,12 @@ REFUSED = 'the RepoQL host did not answer the full listing'
 UNCOUNTED = '(Kinds and concept and vocab word counts are missing: '
 IMPORTS = {
     'listed': LISTED,
+    'listed-before-rename': LISTED,
+    'listed-with-concepts': [
+        *(line for line in LISTED if not line.startswith('workos:')),
+        'workos://prod (connector) - Trace changes to an identity.',
+        'workos://test (connector)',
+    ],
     'legacy': [UNCOUNTED + REFUSED + '.)'],
     'busy': [UNCOUNTED + BUSY + '.)'],
     'none': ['(none)'],
@@ -107,6 +131,8 @@ UNANNOUNCED = ('file:///', 'help:///', 'concept:///', 'vocabulary:///', 'worktre
 def context_from(result, harness):
     if harness == 'repoql-cursor':
         return json.loads(result.stdout)['additional_context']
+    if harness == 'repoql-antigravity':
+        return json.loads(result.stdout)['injectSteps'][0]['systemMessage']['systemMessage']
     return context_of(result, 'SessionStart')
 
 
@@ -128,9 +154,11 @@ class ImportStartupHooksTests(unittest.TestCase):
             self.assertNotIn(UNCOUNTED, imports)
         if mode != 'unreachable':
             self.assertNotIn('not running', imports)
-        if mode == 'listed':
+        if mode.startswith('listed'):
             self.assertIn('Use these URIs directly', imports)
-            self.assertEqual([line for line in imports.splitlines() if '://' in line], sorted(LISTED))
+            self.assertEqual([line for line in imports.splitlines() if '://' in line], sorted(IMPORTS[mode]))
+            self.assertNotIn('Never announce this.', context)
+            self.assertEqual(context.count('Trace changes to an identity.'), int(mode == 'listed-with-concepts'))
             workspace = before_imports.split('## Workspace Repositories', 1)[1]
             self.assertIn('This workspace is a directory of repositories.', workspace)
             self.assertIn('github://acme/billing', workspace)
@@ -138,8 +166,8 @@ class ImportStartupHooksTests(unittest.TestCase):
             self.assertNotIn('## Workspace Repositories', context)
 
     def test_startup_lists_every_mounted_source_and_invites_more(self):
-        for implementation in IMPLEMENTATIONS:
-            for harness in HARNESSES:
+        for harness, implementation in SCRIPTS:
+            if implementation in IMPLEMENTATIONS:
                 for mode in IMPORTS:
                     with self.subTest(implementation=implementation, harness=harness, mode=mode), \
                             tempfile.TemporaryDirectory() as scratch:
@@ -151,11 +179,24 @@ class ImportStartupHooksTests(unittest.TestCase):
                         self.assertEqual(result.returncode, 0, result.stderr)
                         self.assert_listing(context_from(result, harness), mode)
 
-    def test_every_script_sends_the_same_listing_query(self):
-        queries = {re.search(r'WITH repos AS.*?ORDER BY section, source_uri',
-                             (ROOT / 'plugins' / harness / 'scripts' / f'session-start.{extension}').read_text(encoding='utf-8')).group(0)
-                   for harness in HARNESSES for extension in ('sh', 'ps1')}
-        self.assertEqual(len(queries), 1)
+    def test_every_script_sends_the_same_queries(self):
+        for name, pattern in (('listing', r'WITH repos AS.*?ORDER BY section, uri"'),
+                              ('roster', r'SELECT \'import\' AS kind, uri AS line.*?ORDER BY uri"')):
+            with self.subTest(query=name):
+                queries = {re.search(pattern, (ROOT / 'plugins' / harness / 'scripts' / f'session-start.{extension}')
+                                     .read_text(encoding='utf-8')).group(0) for harness, extension in SCRIPTS}
+                self.assertEqual(len(queries), 1)
+
+    def test_the_roster_asks_nothing_an_old_host_lacks(self):
+        # The roster is what answers when the listing does not, so it names no column a host may be missing,
+        # picks the address column by either name, and never narrows to one scheme.
+        script = (ROOT / 'plugins/repoql/scripts/session-start.sh').read_text(encoding='utf-8')
+        roster = re.search(r'roster_sql="(.*?)"\n', script).group(1)
+        self.assertNotIn('kind', roster.replace("'import' AS kind", ''))
+        self.assertNotIn('universal_concept', roster)
+        self.assertNotIn('github', roster)
+        self.assertIn("COLUMNS(c -> c IN ('uri', 'source_uri'))", roster)
+        self.assertNotIn('legacy', script.lower())
 
     @unittest.skipUnless('ps1' in IMPLEMENTATIONS, 'PowerShell is not installed')
     def test_powershell_error_records_keep_the_failure_reason(self):

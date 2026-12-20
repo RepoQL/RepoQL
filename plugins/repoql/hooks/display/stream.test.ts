@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import type { View } from '../../types'
-import { INITIAL, describe, label, line, parse, reason, status, step } from './stream'
+import { INITIAL, describe, label, line, offline, parse, reason, sourceRows, sourcesOf, status, step, uplinkNames, uplinksSummary, uplinkState } from './stream'
 
 const HOST = '"host_pid":41247,"host_started_at_unix_ms":1791280375986'
 const progress = (fields: string) => `{"type":"host.signal","signal":"progress",${HOST},${fields}}`
@@ -171,4 +171,70 @@ test('the pane\'s head says the state in a word and only what the host has said'
   // another host's release and count are not this host's
   const other = '{"type":"monitor.connection","state":"connected","host_pid":50001,"host_started_at_unix_ms":1791280999000}'
   expect(status(play([hello, counted, other]).view)).toEqual({ state: 'Ready', fact: '', release: '', isAwake: true })
+})
+
+test('the uplinks are the names rql uplinks prints, none when it says so, and unknown when it says neither', () => {
+  expect(uplinkNames('Accessible uplinks: fotg-gcp, stu-pc\nPass uplink="name" to a read-only RepoQL tool.\n')).toEqual(['fotg-gcp', 'stu-pc'])
+  expect(uplinkNames('No accessible uplinks.\n')).toEqual([])
+  expect(uplinkNames('')).toBeNull()
+  expect(uplinkNames('Sign in with rql account login\n')).toBeNull()
+})
+
+test('the sources of an uplink are the rows under the header rql query prints; its workspace is named so, and no header is no answer', () => {
+  const printed = '2 rows · [18 tok | 38 ms | ready]\nuri\tfile_count\nfile://\t9830\ngithub://sharkdp/bat\t236\n\n'
+
+  expect(sourcesOf(printed)).toEqual([
+    { uri: 'workspace', files: 9830 },
+    { uri: 'github://sharkdp/bat', files: 236 },
+  ])
+  expect(sourcesOf('0 rows · [4 tok | 6 ms | ready]\nuri\tfile_count\n\n')).toEqual([])
+  expect(sourcesOf('Error: Unknown uplink')).toBeNull()
+})
+
+test('an uplink that does not answer says why in words a person can act on', () => {
+  expect(offline('this instance has never connected; no `rql uplink` has dialled in with its credential yet')).toBe('Never connected')
+  expect(offline('')).toBe('Not answering')
+})
+
+test('an uplink says its state in a few words', () => {
+  expect(uplinkState({ name: 'a', state: 'checking' })).toBe('checking')
+  expect(uplinkState({ name: 'a', state: 'offline', reason: 'Never connected' })).toBe('never connected')
+  expect(uplinkState({ name: 'a', state: 'online', sources: [] })).toBe('online · no sources')
+  expect(uplinkState({ name: 'a', state: 'online', sources: [{ uri: 'workspace', files: 3 }] })).toBe('online · 1 source')
+})
+
+test('a few sources are listed one to a line; many are counted by scheme, the workspace first and the largest next', () => {
+  const few = [
+    { uri: 'workspace', files: 10 },
+    { uri: 'github://a/b', files: 5 },
+  ]
+  expect(sourceRows(few, 8)).toEqual([
+    { label: 'workspace', files: 10 },
+    { label: 'github://a/b', files: 5 },
+  ])
+
+  const many = [
+    { uri: 's3://bucket/x', files: 4 },
+    ...Array.from({ length: 35 }, (_, at) => ({ uri: `github://org/repo-${at}`, files: 2 })),
+    { uri: 'workspace', files: 100 },
+    { uri: 'local:///docs', files: 7 },
+    { uri: 'local:///notes', files: 1 },
+  ]
+  expect(sourceRows(many, 8)).toEqual([
+    { label: 'workspace', files: 100 },
+    { label: 'github:// × 35', files: 70 },
+    { label: 'local:// × 2', files: 8 },
+    { label: 's3://bucket/x', files: 4 },
+  ])
+})
+
+test('many uplinks are summed up, each count only when it has any', () => {
+  expect(
+    uplinksSummary([
+      { name: 'a', state: 'online', sources: [] },
+      { name: 'b', state: 'online', sources: [] },
+      { name: 'c', state: 'offline', reason: 'Never connected' },
+    ]),
+  ).toBe('2 online · 1 not answering')
+  expect(uplinksSummary([{ name: 'a', state: 'checking' }])).toBe('1 checking')
 })

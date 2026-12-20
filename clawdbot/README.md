@@ -90,8 +90,9 @@ skill that stands in for the MCP server instructions other harnesses receive.
   `north-star`, `flow`, `system-design`, `plan`, `odad`, `mermaid-diagrams`
 - **Writing skills:** `skill-builder`
 
-Most are thin loaders that read the full skill from the installed rql's
-`help:///skills/`, so they track the rql version. `npm run sync:skills` re-mirrors
+Each skill ships its full text; none fetches instructions at run time.
+`node scripts/inline-skills.mjs` at the repository root writes the Claude plugin's
+skills from their sources, and `npm run sync:skills` then re-mirrors
 the Claude plugin's skills and applies the OpenClaw adaptations (tool names,
 shell hints, frontmatter); it fails loudly if an adaptation rule stops matching.
 `statusline-builder` is Claude Code–only and is not shipped.

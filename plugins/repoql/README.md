@@ -11,26 +11,25 @@ RepoQL indexes your repository into a graph database so Claude can feel the shap
 /plugin install repoql@repoql-plugins
 ```
 
-That's the whole install. The plugin starts its MCP server through a small launcher (`scripts/rql-mcp`) that looks for `rql` in its canonical install directory — `~/.local/bin` on macOS/Linux, `%LOCALAPPDATA%\rql` on Windows — so the server does not depend on the PATH Claude Code was launched with.
-
-If the `rql` host binary isn't on your machine yet, the launcher installs it by running the standard hosted installer for your platform. The result is identical to a manual install: one canonical binary that `rql update` and every other agent harness share; the plugin never keeps a private copy. The binary is about 180 MB, and the download runs detached, so closing the session does not abort it.
-
-The session start hook tells you what happened in one line — `RepoQL installed rql to ~/.local/bin.`, that the download is still running, or why the install could not run and the command to do it by hand — and says nothing when `rql` was already there. The install log is `~/.local/state/repoql/bootstrap.log`.
-
-What the first run looks like (measured with Claude Code 2.1.284):
-
-- **macOS/Linux, interactive session** — the `repoql` server connects at once, including in the session where you ran `/plugin install`, and its tools appear in that same session when the download finishes. In a new session a prompt you send meanwhile waits behind `running SessionStart hook` until then, for up to 200 seconds.
-- **macOS/Linux, headless `claude -p`** — if the download takes longer than about 15 seconds, that run has no RepoQL tools; the next run does.
-- **Windows** — the launcher finds `rql.exe` without it being on PATH, and with no `rql.exe` it waits for the download before starting the server. So the tools arrive in that first session only when the download finishes inside Claude Code's MCP startup timeout (`MCP_TIMEOUT`, 30 seconds by default); otherwise the first session needs `/mcp` → Reconnect on `repoql` once the download is done. Claude Code does not retry a server that failed to connect, and new sessions skip it for the next 15 minutes; reconnecting from `/mcp` works at once.
-
-Set `REPOQL_NO_BOOTSTRAP=1` to disable the auto-download and install manually instead:
+The plugin never downloads or installs anything. It runs the `rql` binary, which you install once, yourself or by asking Claude to. By downloading and using RepoQL, you agree to the [Customer Terms and Software Licence](https://repoql.com/terms/2026-09-11/).
 
 ```bash
+brew install repoql/tap/rql                                             # Homebrew (macOS / Linux)
 curl -fsSL https://downloads.repoql.ai/latest/install-rql.sh | bash      # macOS / Linux
 ```
 ```powershell
 irm https://downloads.repoql.ai/latest/install-rql.ps1 | iex             # Windows
 ```
+
+That is one canonical binary that `rql update` and every other agent harness share; the plugin never keeps a private copy.
+
+The plugin starts its MCP server through a small launcher (`scripts/rql-mcp`) that looks for `rql` in its canonical install directory — `~/.local/bin` on macOS/Linux, `%LOCALAPPDATA%\rql` on Windows — so the server does not depend on the PATH Claude Code was launched with.
+
+If you install the plugin before `rql`:
+
+- The session start hook tells you, in one line, that `rql` is missing and how to install it. It tells Claude the same, and that it must ask you before installing.
+- **macOS/Linux** — the `repoql` server still connects, with no tools and instructions that say how to install `rql`. When `rql` appears, the server hands over to it, and in an interactive session its tools appear in that same session.
+- **Windows** — the launcher exits with the install command. After installing, reconnect `repoql` from `/mcp`, or start a new session.
 
 There is no separate index step — the host indexes a repository automatically the first time it runs there, and watches for changes after.
 
@@ -56,25 +55,57 @@ There is no separate index step — the host indexes a repository automatically 
 
 ### Skills
 
-Auto-activating: **effective-repoql**, **effective-markdown**, **mermaid-diagrams**, **skill-builder**, **statusline-builder**, **monitoring-repoql**, **using-uplinks**, **writing-connectors**, **installing-connectors**, and **troubleshooting-repoql**.
+Auto-activating, for RepoQL itself: **effective-repoql**, **monitoring-repoql**, **troubleshooting-repoql**, **using-uplinks**, **writing-connectors**, **installing-connectors**, and **statusline-builder**.
 
-### Agent
+For the work you use it on: **research**, **findings**, **effective-markdown**, **north-star**, **flow**, **system-design**, **plan**, **odad**, **mermaid-diagrams**, and **skill-builder**.
 
-**dora-the-codebase-explorer** — a deep codebase-investigation agent that drives RepoQL in its own context.
+### Agents
+
+- **dora-the-codebase-explorer** — a deep codebase-investigation agent that drives RepoQL in its own context.
+- **researcher** — gathers evidence on one direction for the research skill and returns findings with a source beside each claim.
 
 ### Hooks
 
-- **SessionStart** — waits for the `rql` install if one is under way (see Installation; it starts one in a session where the MCP server was not spawned), then injects a deliberately small orientation: the mounted `github://` repos (directly usable), accessible uplink names, and a pointer to the `concept://` invariants. Repo structure and docs are large and re-derivable, so the agent pulls them on demand (`read` / `explore`) rather than paying for them every session.
+- **SessionStart** — when `rql` is missing, says how to install it (see Installation). Otherwise injects a deliberately small orientation: the mounted `github://` repos (directly usable), accessible uplink names, and a pointer to the `concept://` invariants. Repo structure and docs are large and re-derivable, so the agent pulls them on demand (`read` / `explore`) rather than paying for them every session.
 - **PreToolUse (Write/Edit)** — surfaces the `concept://` invariants relevant to the file being edited, once per session, as extra context just before the write.
 - **PostToolUse (reads)** — defines known terms and aliases from returned text after native `Read`/`read_file` and RepoQL MCP `read` calls. Each definition appears once per session in the serving host; a host restart resets that memory. Scope comes from the read target.
+- **PostToolUse (edits)** — records which git worktree the session edits, in the background, so an edit is never slowed or blocked.
+- **PostToolUse (RepoQL calls)** — tells the agent when RepoQL answered from a different git worktree than the one it is editing, so it does not trust a stale tree.
+- **PreToolUse and PostToolUse (Bash `git worktree add`)** — tells the agent that created a git worktree the RepoQL address the host mounted it under. A Bash command without `worktree add` in it starts no `rql` process.
+- **SubagentStart** — tells a subagent that starts in a sibling git worktree the RepoQL address of that worktree, before its first prompt.
+- The worktree creation and subagent notices need an `rql` with `rql worktree check --command` and `--subagent`; an older one prints nothing and the call continues.
 - **Host display (Claude Code terminal and desktop Code tab)** — shows the person what the RepoQL host is doing, without a tool call. It reads `rql monitor --jsonl --progress`, never starts a host, and changes nothing the agent reads.
-  - **Desktop:** a small `rql` badge sits above the prompt, with the dashboard's eye in it and a **Details** button beside it. While an import or the first indexing of a repository runs, the badge becomes a ring that fills, with the work named beside it: `importing github://sharkdp/bat`. With no host running the eye goes grey and the badge reads `no host`.
-  - **Status pane:** **Details** opens a pane that says whether RepoQL is ready, working or not running, names the work under way with its percentage, and has the button that opens the dashboard. It shows the host's release, and how many files are ready to search once the host has said so; a host that was already settled when the session connected has not.
-  - **Terminal:** a dim label in the prompt footer names RepoQL and its state (`rql · ready`, `rql · working 21%`, `rql · not running`), and ends in a `dashboard` link once the host has given one. The same work is named in one line above the prompt. The terminal has no status pane.
+  - **Desktop:** a small `rql` badge sits above the prompt, with the dashboard's eye in it and a **Details** button beside it. Before the button sits a small eye for each uplink your account can reach, lit while that uplink answers and grey while it does not. Pointing at one shows its name and state. With more than five uplinks, one eye and a count replace them, and pointing at it shows how many are online. While an import or the first indexing of a repository runs, the badge becomes a ring that fills, with the work named beside it: `importing github://sharkdp/bat`. With no host running the eye goes grey and the badge reads `no host`.
+  - **Status pane:** **Details** opens a pane that says whether RepoQL is ready, working or not running, names the work under way with its percentage, has a card for each uplink with whether it answers and the sources it holds (counted by scheme, such as `github:// × 35`, when there are more than eight); with more than five uplinks, those online come first and the rest share one short card, and has the button that opens the dashboard. It shows the host's release, and how many files are ready to search once the host has said so; a host that was already settled when the session connected has not.
+  - **Terminal:** a dim label in the prompt footer names RepoQL and its state (`rql · ready`, `rql · working 21%`, `rql · not running`), and ends in an underlined `dashboard` link once the host has given one. The same work is named in one line above the prompt. The terminal has no status pane.
   - **Both:** a RepoQL call that has run for ten seconds names itself beside the spinner. The host's own housekeeping and other sessions' worktrees are never shown.
   - It needs `rql` 1.7.13 or later; an older one shows only the resting state. Turn it off with the plugin's **Show RepoQL host state** option.
 
 Vocabulary hints require a host and CLI with `rql vocabulary hints` support. Each read can add up to five complete definitions within 2,000 characters. The hook considers the first 65,536 Unicode characters of text, skips errors and image-only results, and does not parse shell reads such as `cat` or `sed`. An older CLI reports a diagnostic and the read continues.
+
+## What it runs, and what leaves your machine
+
+### What the plugin runs
+
+- **The MCP launcher** (`scripts/rql-mcp`, or `scripts/rql-mcp.cmd` on Windows) runs `rql mcp` from `~/.local/bin` or `%LOCALAPPDATA%\rql`. It never downloads or installs anything.
+- **The hooks** are shell scripts (PowerShell on Windows without Git Bash) that call the local `rql` binary and nothing else. The session-start hook runs `rql uplinks` to list the uplinks your account can reach; when you are signed in, `rql` answers that by contacting RepoQL's account service.
+- **The host display** runs local `rql monitor` and `rql dashboard` (localhost only). When you are signed in, it also runs `rql uplinks` and `rql query --uplink` to show uplink status and sources, which contacts RepoQL's account and uplink services.
+
+### What leaves your machine
+
+RepoQL indexes, parses and queries your code on your machine. What can leave it depends on whether you sign in to a RepoQL account.
+
+| When | Destination | What is sent | How to stop it |
+|---|---|---|---|
+| Installing `rql` (once, when you or Claude run the installer) | `downloads.repoql.ai` | Download requests for the installer and the binary | Don't run the installer |
+| Always, signed in or not | `downloads.repoql.ai` | A request for the latest release pointer. A newer release is downloaded and applied after its signature and SHA-256 are verified. | Set `update.check` or `update.apply` to `false` in your user configuration (see `help:///commands/update.md`) |
+| Signed in | `api.repoql.ai` | The text RepoQL embeds, reranks or explains: summaries and chunks of the files it indexes, and your queries | Stay signed out. Embeddings are then computed locally, and reranking and cloud explain are off. |
+| Signed in | `api.repoql.ai` | One usage record per tool call: the tool, its outcome, timings, its parameter values as you typed them, the `rql` version, OS, architecture and a random installation ID. No file content. | `DO_NOT_TRACK=1`, or set `telemetry.enabled` to `false`. Set `telemetry.params` to `false` to keep the names and outcomes but drop the values. |
+| When you run `rql feedback` | `api.repoql.ai` | Your message and host diagnostics, including the workspace path | Don't run it |
+| When you import or connect a source | The source you name, such as GitHub or an S3 bucket | Requests to read that source | Don't import it |
+| When you use an uplink | `mcp.repoql.com` and `portal.repoql.ai` | The tool calls you route to that uplink | Don't name an uplink |
+
+Your signed-in account is the consent boundary: a signed-out host sends no usage records and no code. The full field list is in RepoQL's embedded documentation at `help:///hosting/telemetry.md`. See also [Your data](https://repoql.com/docs/your-data/), the [privacy policy](https://repoql.com/privacy/) and the [subprocessors](https://repoql.com/subprocessors/).
 
 ## How to use it
 
@@ -91,7 +122,7 @@ read("file:///src/Auth.cs#symbol=ValidateToken => content", 800)
 
 ### Query a shared uplink
 
-Ask “Use our team uplink to find the service that owns authentication” or “Help set up an uplink on AWS.” The `using-uplinks` skill loads its full guidance from the installed `rql` version. That guidance covers discovering shared indexes, keeping remote reads on the chosen host, and setting up an uplink.
+Ask “Use our team uplink to find the service that owns authentication” or “Help set up an uplink on AWS.” The `using-uplinks` skill ships its full guidance in the plugin. That guidance covers discovering shared indexes, keeping remote reads on the chosen host, and setting up an uplink.
 
 ### SQL for computation
 
@@ -116,4 +147,4 @@ Views: `Files`, `Functions`, `Types`, `Filesystems`, `Annotations`. Underlying t
 
 ## License
 
-MIT
+MIT — see [LICENSE](LICENSE). Copyright Clanker Gear Limited.

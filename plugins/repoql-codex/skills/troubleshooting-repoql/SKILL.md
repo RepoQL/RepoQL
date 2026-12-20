@@ -1,6 +1,6 @@
 ---
 name: troubleshooting-repoql
-description: "Diagnose and fix RepoQL issues. Use when a RepoQL tool call fails or errors, results seem wrong or incomplete, indexing or queries are slow, a directory isn't being indexed or isn't recognized as a workspace, an imported repo won't appear, semantic search or explain returns nothing, or the host is unresponsive."
+description: "Diagnose and fix RepoQL issues. Use when installing the RepoQL CLI, when rql is missing, or when a RepoQL tool call fails or errors, results seem wrong or incomplete, indexing or queries are slow, a directory isn't being indexed or isn't recognized as a workspace, an imported repo won't appear, semantic search or explain returns nothing, or the host is unresponsive."
 tags: ["skill", "diagnostics", "troubleshooting", "health", "errors", "slow", "embeddings", "host", "indexing", "mcp", "imports", "repoql"]
 ---
 
@@ -16,6 +16,24 @@ Connection  →  Host  →  Database  →  Indexing  →  Services
 This page is the router. It frontloads the few things you cannot derive, then points you at one granular reference per layer. The references live beside this file under `references/` — read them with your native file tools (they work even when RepoQL itself does not).
 
 ---
+
+## Help install the CLI
+
+Check `rql --version` in the user's shell. If it prints a version, continue with connection diagnostics. If the command is missing, show the command for their platform and explain that it downloads and runs the RepoQL installer. By downloading and using RepoQL, the user agrees to the [Customer Terms and Software Licence](https://repoql.com/terms/2026-09-11/).
+
+**macOS or Linux**
+
+```sh
+curl -fsSL https://downloads.repoql.ai/latest/install-rql.sh | bash
+```
+
+**Windows PowerShell**
+
+```powershell
+irm https://downloads.repoql.ai/latest/install-rql.ps1 | iex
+```
+
+After installation, verify `rql --version` in a fresh terminal and start a new Codex task. If the terminal finds the CLI but Codex still cannot launch it, restart the desktop app so it inherits the updated PATH.
 
 ## Know these first
 
@@ -56,7 +74,7 @@ The exhaustive, always-current catalog is host-served at `help:///schema/views/*
 
 `command()` exposes only a **thin slice** of the full `rql` CLI (host lifecycle, account, config, import, and a bit more), and that surface evolves — so **let `command("help")` be the source of truth** for what's callable in-session, and `command("<cmd> --help")` for one command's detail. Broader or missing recovery — MCP-bridge ops, updates — lives in the CLI: run it yourself with `! rql …` (use `! rql --help` or `help:///commands/` to list it).
 
-You can **see** far more than you can **change**. At the time of writing there's no queue cancel/retry/skip and no reindex command, so a stuck or failed file is fixed by waiting or `host restart` — but confirm the current surface with `command("help")` before concluding a command does or doesn't exist. And don't resurrect names from old docs or design notes (`queue.cancel`, `system_health()`, `reindex`, `failed_files()`) without checking — much of that was aspirational and never shipped.
+You can **see** far more than you can **change**. There's no queue cancel/retry/skip. To reprocess a stuck or failed file, run `host reindex --glob <glob>` with the narrowest glob that covers it; otherwise wait, or `host restart`. Confirm the current surface with `command("help")` before concluding a command does or doesn't exist. And don't resurrect names from old docs or design notes (`queue.cancel`, `system_health()`, `::reindex`, `failed_files()`) without checking — much of that was aspirational and never shipped.
 
 ### 7. When the host is down, SQL and `help://` are down too
 

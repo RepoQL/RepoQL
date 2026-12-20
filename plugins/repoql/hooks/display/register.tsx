@@ -1,10 +1,10 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { View } from '../../types'
-import { H, RING_W, badge, ring } from './marks'
-import { CARD_W, HERO_H, NOW_H, hero, nowCard } from './pane'
-import { INITIAL, label, line, parse, reason, status, step } from './stream'
+import type { Uplink, View } from '../../types'
+import { H, RING_W, UPLINK_W, badge, ring, uplinkMark } from './marks'
+import { CARD_W, HERO_H, NOW_H, SOURCES_SHOWN, hero, nowCard, quietCard, uplinkCard } from './pane'
+import { INITIAL, SOURCES_SQL, label, line, offline, parse, reason, sourceRows, status, step, sourcesOf, uplinkNames, uplinksSummary, uplinkState } from './stream'
 
 // A display for the host's own stream: one `rql monitor` child per session.
 // It runs no query, calls no tool and never changes what the model reads.
@@ -13,6 +13,11 @@ const MONITOR = ['rql', 'monitor', '--jsonl', '--progress', '--progress-interval
 const SLOW_CALL_MS = 10_000
 const RETRY_MS = 60_000
 const PANE = 'repoql-status'
+/** The most uplinks that get an eye and a card each; past this the band counts them and the pane shortens those not online. */
+const UPLINKS_SHOWN = 5
+/** The hover group joining an uplink's eye in the band to its label there. */
+const ALL_UPLINKS = 'repoql-uplinks'
+const hoverScope = (name: string) => `repoql-uplink:${name}`.slice(0, 64)
 
 const view = atom({ plugin: 'repoql', key: 'view' } as const, INITIAL)
 
@@ -20,6 +25,7 @@ let isMonitoring = false
 let retryAtMs = 0
 let canDraw = false
 let linkedHost: string | null = null
+let isDiscovering = false
 const slow: string[] = []
 
 const hostKey = (now: View) => (now.host === null ? null : `${now.host.pid}:${now.host.startedAtUnixMs}`)
@@ -36,6 +42,58 @@ async function link($: EngineInterface, key: string) {
     }
   } catch (error) {
     $.ui.log(`rql dashboard --url did not run: ${String(error)}`, { to: 'debug' })
+  }
+}
+
+/** Asks one uplink what it holds; an uplink that does not answer says why, in a few words. */
+async function probe($: EngineInterface, name: string): Promise<Uplink> {
+  try {
+    const { exitCode, stdout, stderr } = await $.process.run(['rql', 'query', '--uplink', name, SOURCES_SQL], { timeoutMs: 20_000 })
+    const sources = exitCode === 0 ? sourcesOf(stdout) : null
+
+    return sources === null ? { name, state: 'offline', reason: offline(`${stdout}\n${stderr}`) } : { name, state: 'online', sources }
+  } catch (error) {
+    $.ui.log(`rql query --uplink ${name} did not run: ${String(error)}`, { to: 'debug' })
+
+    return { name, state: 'offline', reason: offline('') }
+  }
+}
+
+/**
+ * Asks which uplinks the account can reach, then what each holds. Uplinks
+ * belong to the account, not the host: an uplink keeps what it last said
+ * until it answers again, and a failed `rql uplinks` keeps the list it had.
+ */
+async function discover($: EngineInterface) {
+  if (isDiscovering) {
+    return
+  }
+
+  isDiscovering = true
+
+  try {
+    const { exitCode, stdout } = await $.process.run(['rql', 'uplinks'], { timeoutMs: 15_000 })
+    const names = exitCode === 0 ? uplinkNames(stdout) : null
+
+    if (names === null) {
+      return
+    }
+
+    await update($, view, (was): View => ({
+      ...was,
+      uplinks: names.map(name => was.uplinks?.find(each => each.name === name) ?? { name, state: 'checking' }),
+    }))
+    await Promise.all(
+      names.map(async name => {
+        const said = await probe($, name)
+
+        await update($, view, (was): View => ({ ...was, uplinks: was.uplinks?.map(each => (each.name === name ? said : each)) ?? null }))
+      }),
+    )
+  } catch (error) {
+    $.ui.log(`rql uplinks did not run: ${String(error)}`, { to: 'debug' })
+  } finally {
+    isDiscovering = false
   }
 }
 
@@ -56,6 +114,7 @@ async function take($: EngineInterface, text: string) {
     await update($, view, current => ({
       ...now,
       slowTool: current.slowTool,
+      uplinks: current.uplinks,
       dashboard: now.connection === 'connected' && hostKey(current) === key ? current.dashboard : null,
     }))
 
@@ -64,6 +123,7 @@ async function take($: EngineInterface, text: string) {
     } else if (key !== null && key !== linkedHost) {
       linkedHost = key
       void link($, key)
+      void discover($)
     }
   }
 
@@ -114,8 +174,10 @@ async function openDashboard($: EngineInterface) {
   }
 }
 
-/** Opens the status pane, or shows it when it is already open. */
+/** Opens the status pane, or shows it when it is already open, and asks the uplinks again so the pane is current. */
 async function openDetails($: EngineInterface) {
+  void discover($)
+
   try {
     await $.ui.open({ id: PANE, title: 'RepoQL' })
   } catch (error) {
@@ -188,11 +250,16 @@ export const register: Register = (on, options) => {
     // The terminal has no pane to open, so its label carries the one thing
     // the pane is for: the way to the dashboard. A mode is a string, so the
     // line is drawn here, as the engine draws it, with the link at its end.
+    // The link is underlined and at full brightness: in a dim line that is
+    // the only thing that says it can be clicked.
     const { Link, Text } = $.ui.resolve(e)
 
     return (
-      <Text dimColor>
-        {modes.join(' & ')} · <Link href={now.dashboard} label="dashboard" />
+      <Text>
+        <Text dimColor>{modes.join(' & ')} · </Text>
+        <Text underline>
+          <Link href={now.dashboard} label="dashboard" />
+        </Text>
       </Text>
     )
   })
@@ -224,10 +291,16 @@ export const register: Register = (on, options) => {
     // change. The eye never changes, so it can be a frame, and can look around.
     const hasHost = now.connection !== 'waiting' && now.connection !== 'lost'
     const resting = badge(hasHost)
+    const known = now.uplinks ?? []
+    const isCrowded = known.length > UPLINKS_SHOWN
+    const marked = isCrowded ? [] : known
 
     // The row spans the band: the badge at its leading edge, the button at its
-    // trailing edge, both centred on the row's height. The button opens the
-    // status pane, which also says why there is no host when there is none.
+    // trailing edge, both centred on the row's height. Beside the button, a
+    // still eye for each uplink, lit while it answers; the pointer on one shows
+    // its name and state in the row's middle, which nothing else uses. The
+    // button opens the status pane, which says why there is no host, and what
+    // each uplink holds.
     return (
       <Box alignItems="center" justifyContent="space-between" width="100%">
         {text !== null && now.operation !== null ? (
@@ -238,19 +311,51 @@ export const register: Register = (on, options) => {
         ) : (
           <Svg source={resting.source} alt={hasHost ? 'rql' : 'rql no host'} width={resting.width} height={H} isInteractive={hasHost} />
         )}
-        <Button key="details" label="Details" onPress={() => openDetails($)} />
+        <Box>
+          {marked.map(each => (
+            <Box key={`label:${each.name}`} display="none" hover={{ scope: hoverScope(each.name), display: 'flex' }}>
+              <Text dimColor wrap="truncate-end">
+                {each.name} · {uplinkState(each)}
+              </Text>
+            </Box>
+          ))}
+          {isCrowded && (
+            <Box key="label:uplinks" display="none" hover={{ scope: ALL_UPLINKS, display: 'flex' }}>
+              <Text dimColor wrap="truncate-end">{uplinksSummary(known)}</Text>
+            </Box>
+          )}
+        </Box>
+        <Box alignItems="center" gap={1}>
+          {isCrowded && (
+            <Box key="uplinks" alignItems="center" hover={{ scope: ALL_UPLINKS }}>
+              <Svg source={uplinkMark(known.some(each => each.state === 'online'))} alt={`${known.length} uplinks · ${uplinksSummary(known)}`} width={UPLINK_W} height={H} />
+              <Text dimColor> {known.length} uplinks</Text>
+            </Box>
+          )}
+          {marked.map(each => (
+            <Box key={`uplink:${each.name}`} hover={{ scope: hoverScope(each.name) }}>
+              <Svg source={uplinkMark(each.state === 'online')} alt={`uplink ${each.name} · ${uplinkState(each)}`} width={UPLINK_W} height={H} />
+            </Box>
+          ))}
+          <Button key="details" label="Details" onPress={() => openDetails($)} />
+        </Box>
       </Box>
     )
   })
 
-  // The pane answers three things and no more: is RepoQL working, what is it
-  // doing, and where is the rest. It is drawn from the view the band reads.
+  // The pane answers four things and no more: is RepoQL working, what is it
+  // doing, which shared indexes can it reach, and where is the rest. It is drawn from the view the band reads.
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const now = await read($, view)
     const { state, fact, release, isAwake } = status(now)
     const said = [fact, release].filter(each => each !== '').join(' · ')
     const work = now.operation
     const doing = work === null ? null : work.percent === null ? work.name : `${work.name} ${work.percent}%`
+    const uplinks = isAwake ? (now.uplinks ?? []) : []
+    const isCrowded = uplinks.length > UPLINKS_SHOWN
+    const quiet = isCrowded ? uplinks.filter(each => each.state !== 'online') : []
+    const carded = isCrowded ? uplinks.filter(each => each.state === 'online') : uplinks
+    const shortened = quiet.length > 0 ? quietCard(quiet) : null
     const { Box, Button, Text, ...rest } = $.ui.resolve(e)
     const Svg = (rest as { Svg?: any }).Svg
 
@@ -267,6 +372,22 @@ export const register: Register = (on, options) => {
         <Box flexDirection="column" gap={1}>
           <Svg source={hero(state, fact, release, isAwake)} alt={said === '' ? `RepoQL: ${state}` : `RepoQL: ${state}. ${said}`} width={CARD_W} height={HERO_H} isInteractive={isAwake} />
           {work !== null && <Svg source={nowCard(work.name, work.percent)} alt={doing} width={CARD_W} height={NOW_H} />}
+          {carded.map(each => {
+            const drawn = uplinkCard(each)
+            const rows = each.state === 'online' ? sourceRows(each.sources, SOURCES_SHOWN) : []
+            const said = [`${each.name}: ${uplinkState(each)}`, ...rows.map(row => `${row.label} ${row.files} files`)].join('. ')
+
+            return <Svg key={`uplink:${each.name}`} source={drawn.source} alt={said} width={CARD_W} height={drawn.height} />
+          })}
+          {shortened !== null && (
+            <Svg
+              key="uplinks:quiet"
+              source={shortened.source}
+              alt={`Not online: ${quiet.map(each => `${each.name}, ${uplinkState(each)}`).join('; ')}`}
+              width={CARD_W}
+              height={shortened.height}
+            />
+          )}
           {isAwake && (
             <Box justifyContent="center" marginTop={1}>
               <Button key="dashboard" label="Open dashboard" onPress={() => openDashboard($)} />

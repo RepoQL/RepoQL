@@ -1,0 +1,22 @@
+#!/bin/bash
+# RepoQL MCP launcher for Antigravity — locates an installed rql binary and
+# execs `rql mcp`. Never downloads or installs binaries automatically; if rql
+# is missing, prints explicit install instructions to stderr and exits 1.
+#
+# stdout is the JSON-RPC stream: only protocol messages may be written to it.
+case "$0" in */*) script_dir=${0%/*} ;; *) script_dir=. ;; esac
+script_dir=$(cd "$script_dir" && pwd)
+. "$script_dir/agy-reply.sh"
+
+agy_add_rql_to_path
+
+if command -v rql >/dev/null 2>&1; then
+    exec rql mcp "$@"
+fi
+
+cat >&2 <<'EOF'
+[repoql] rql is not installed. Install it manually, then restart the repoql MCP server:
+  macOS/Linux:        curl -fsSL https://downloads.repoql.ai/latest/install-rql.sh | bash
+  Windows PowerShell: irm https://downloads.repoql.ai/latest/install-rql.ps1 | iex
+EOF
+exit 1

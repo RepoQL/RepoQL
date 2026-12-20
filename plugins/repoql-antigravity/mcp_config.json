@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "repoql": {
+      "command": "bash",
+      "args": ["${PLUGIN_ROOT}/scripts/rql-mcp"],
+      "env": {
+        "REPOQL_RECOVERY_HINT": "Read the troubleshooting-repoql skill."
+      }
+    }
+  }
+}

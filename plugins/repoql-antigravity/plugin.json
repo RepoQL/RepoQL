@@ -1,0 +1,28 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "repoql",
+  "displayName": "RepoQL",
+  "version": "1.0.0",
+  "description": "Queryable code intelligence — explore codebase structure, symbols, git history, and shared uplinks without reading every file.",
+  "logo": "assets/icon.svg",
+  "suggestedPrompts": [
+    "Give me a one-screen orientation to this codebase using RepoQL",
+    "Find where authentication is handled and trace the call path",
+    "Query the largest files and language breakdown in this repository"
+  ],
+  "author": {
+    "name": "Clanker Gear Limited",
+    "url": "https://repoql.com"
+  },
+  "homepage": "https://repoql.com",
+  "repository": "https://github.com/RepoQL/RepoQL",
+  "license": "MIT",
+  "keywords": [
+    "code-intelligence",
+    "code-search",
+    "repository",
+    "duckdb",
+    "mcp",
+    "semantic-search"
+  ]
+}

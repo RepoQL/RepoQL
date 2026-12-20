@@ -20,11 +20,11 @@ The result names the organization, the default chosen at sign-in, and each acces
 Then find what the chosen uplink holds, and scope by the URIs it returns:
 
 ```
-query(sql="SELECT source_uri, file_count FROM Filesystems ORDER BY source_uri", uplink="acme/platform")
+query(sql="SELECT uri, file_count FROM Filesystems ORDER BY uri", uplink="acme/platform")
 explore(uriGlob="github://acme/api/**", keywords="authentication", question="Where are access tokens checked?", uplink="acme/platform")
 ```
 
-`acme/platform` and `github://acme/api` are placeholders for discovered values. `file:///` addresses the uplink host's own workspace, never this machine.
+`acme/platform` and `github://acme/api` are placeholders for discovered values. An uplink can run an older rql than this machine; before rql 1.7.20 the `uri` column was named `source_uri`. `file:///` addresses the uplink host's own workspace, never this machine.
 
 ## Route every call deliberately
 
@@ -40,16 +40,10 @@ Read tools only: `explore`, `read`, `query`, `explain`, `discover_vocabulary`, a
 
 The index reflects pushed code. The user's uncommitted edits are not in it, and a recent push may still be indexing. When freshness matters, check the source revision before concluding code is absent.
 
-Every other skill in this plugin loads its guidance from `help:///` with `read`. That read is routed like any other: with no default, add `uplink="<name>"` to it.
-
 ## When something is wrong
 
 A call that fails, a missing tool, a missing uplink, or a missing repository each have one owner and one fix. The `troubleshooting-repoql` skill finds which.
 
 ## Setting up or operating an uplink
 
-Deployment, storage, and access guidance ships with the host. Load it from an uplink:
-
-```
-read("help:///skills/using-uplinks/SKILL.md => content", 5000)
-```
+Deployment, storage, and access guidance is in `setting-up.md`, beside this file. Read it in full before you advise on either.
