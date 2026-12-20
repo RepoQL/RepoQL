@@ -16,6 +16,7 @@ on:
       - ".cursor-plugin/**"
       - ".github/workflows/concept-hooks.yml"
       - "plugins/repoql-opencode/**"
+      - "plugins/repoql-hermes/**"
       - "plugins/repoql-antigravity/**"
       - "plugins/repoql-uplink-antigravity/**"
       - "plugins/repoql-uplink-chatgpt/**"
@@ -36,6 +37,7 @@ on:
       - ".cursor-plugin/**"
       - ".github/workflows/concept-hooks.yml"
       - "plugins/repoql-opencode/**"
+      - "plugins/repoql-hermes/**"
       - "plugins/repoql-antigravity/**"
       - "plugins/repoql-uplink-antigravity/**"
       - "plugins/repoql-uplink-chatgpt/**"
@@ -56,6 +58,7 @@ jobs:
       - run: python3 -m unittest discover -s tests -p 'test_*_hooks.py'
       - run: python3 -m unittest discover -s tests -p 'test_uplink_plugin.py'
       - run: python3 -m unittest discover -s tests -p 'test_opencode_plugin.py'
+      - run: python3 -m unittest discover -s tests -p 'test_hermes_plugin.py'
       - run: python3 -m unittest discover -s tests -p 'test_antigravity_plugin.py'
       - run: python3 -m unittest discover -s tests -p 'test_uplink_antigravity_plugin.py'
       - run: python3 -m unittest discover -s tests -p 'test_inlined_skills.py'
