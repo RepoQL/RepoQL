@@ -17,7 +17,7 @@ For “what depends on this?” or “who calls this?”, start from the target:
 repoql_read(uriGlob="<target> => callers", tokenBudget=1800)
 ```
 
-Its last line says whether the listed sites are every reference the index holds, or how many unresolved references are written with the target's name and may also point at it. To look in only part of the index, give a source glob: `<target> => callers: <source-glob>`. To see everything a source references, omit the destination filter. Substitute canonical scopes; filtering a canonical file URI will not match an unresolved language-level address such as `python://import/.applications`.
+Its last line says whether the listed sites are every reference the index holds, how many unresolved references are written with the target's name and may also point at it, or that the format does not record every call and which text search to run. To look in only part of the index, give a source glob: `<target> => callers: <source-glob>`. To see everything a source references, omit the destination filter. Substitute canonical scopes; filtering a canonical file URI will not match an unresolved language-level address such as `python://import/.applications`.
 
 ## The reference result is empty or its coverage matters
 
@@ -45,4 +45,4 @@ WHERE parent_id IS NULL
 ORDER BY ordinal;
 ```
 
-A nested node points to its parent through `parent_id`. Read its `file_uri` at the returned line span. Other edge types describe language-specific relationships. Establish one hop and its direction before recursion; bound the seed, depth, and cycles. A final `LIMIT` does not bound recursive intermediate work. [Graph traversal](help:///patterns/graph-traversal.md) owns recursive recipes; [core schema](help:///schema/core.md) and the relevant language guide own edge semantics. If a language guide lacks a guarantee, report the observed population rather than borrowing another analyzer's contract.
+A nested node points to its parent through `parent_id`. Read its `file_uri` at the returned line span. Other edge types describe language-specific relationships. Establish one hop and its direction before recursion. `graph_dependencies`, `graph_dependents` and `graph_shortest_path` walk resolved edges with cycles handled and the evidence for each hop; bound them with `kinds`, `scope_glob` and `max_depth`, because a final `LIMIT` does not bound the walk. [Graph traversal](help:///patterns/graph-traversal.md) owns the recipes; [core schema](help:///schema/core.md) and the relevant language guide own edge semantics. If a language guide lacks a guarantee, report the observed population rather than borrowing another analyzer's contract.

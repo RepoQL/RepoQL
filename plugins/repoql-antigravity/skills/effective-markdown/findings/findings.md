@@ -1,5 +1,5 @@
 ---
-description: Guide for writing findings documents — answer first, then evidence; including the discovery synthesis that pulls a research corpus together into the real problems a north star must solve.
+description: How to answer a question with evidence and interpret research in light of the reader's purpose.
 tags: [skill, effective-markdown, findings, discovery]
 ---
 
@@ -7,7 +7,9 @@ tags: [skill, effective-markdown, findings, discovery]
 
 Someone asked a question. Answer it, then prove the answer.
 
-Questions arrive in two ways. Sometimes a person asks one, such as "how does SMS delivery work?", and one document answers it with evidence. Sometimes the work ahead raises one: what should we build, and in what context? The answer to that is a discovery. Several research documents each report what one source says, and one findings document pulls them together into the real problems. Both use the same format. A discovery then feeds a north star.
+If you're writing up an established answer, findings can stand alone. One document can explain how SMS delivery works and point straight to the code.
+
+When you've done research, the findings document is the reader's way into the discovery. Each topic has its own Markdown file. Here you bring them together to answer the question the reader came with. In ODAD, that question is which problems a north star should address.
 
 ## Capsule: AnswerFirst
 
@@ -41,43 +43,45 @@ A product manager asks why exports fail for their largest customers. "Exports la
 ## Capsule: DiscoveryPullsResearchTogether
 
 **Invariant**
-A discovery is several research documents that report what their sources say, pulled together by one findings document that draws the conclusions.
+In a discovery, each topic file reports what the sources establish. One findings document explains what it means for the reader's stated direction.
 
 **Example**
-Research documents, one source each: telemetry (what users actually do), interviews (what they say), the market (what exists elsewhere), the existing architecture (what constrains the work), and research the repository already has (cited, not gathered again). One findings document: the real problems, ranked, in the context that limits them.
-//BOUNDARY: Research documents never draw conclusions, and the findings document never gathers new evidence. Keeping reporting and conclusions in separate documents means each can be trusted for what it is.
+Two developers described writing code that already existed. Can we report a failure rate? We have no count of attempts. Which search problem deserves attention? The cost of missing an implementation could put it ahead of a nuisance that affects everyone.
+//BOUNDARY: Keep the evidence available to someone who would weigh it differently. If you uncover a new fact while writing the findings, put it in the relevant topic file first and link to it from here.
 
 **Depth**
-- Each research document covers one source and follows that source's rules of evidence. The research guide describes the rules for each kind of source
-- The findings document's evidence is the research documents themselves. Cite them rather than copying from them, because copies drift apart
-- The north-star author reads the findings document first, and follows the citations only where a problem needs more depth
-- A discovery is permanent. Long after the north star ships, it records why these problems were believed to be real
+
+- What did the reader say they wanted to achieve? Name the priority that changes the answer. A general survey can explain the important differences without choosing a winner
+- How did you get from the observations to this conclusion? Explain the connection, including contrary evidence. The evidence may overturn the premise of the question
+- Link to the relevant passage in the topic file beside each claim. Readers can check an interpretation without hunting through the original sources
+- What could change your answer? Distinguish evidence someone could gather from a choice only the reader can make
+- Keep the discovery. A future reader may need to know why the team believed this, or ask a different question of the same evidence
 
 ## Capsule: ProblemsNotSolutions
 
 **Invariant**
-A discovery says what is true and what it costs. It never says what to build.
+In ODAD, discovery identifies the problems, what they cost and which ones matter most. Leave the choice of what to build open.
 
 **Example**
-A finding: "Keyword search fails on conceptual queries. 41% of sessions end in a chain of reworded searches." Overreach: "We should build semantic search." The first is evidence. The second is a decision that belongs to the north star, presented as if it were a fact.
-//BOUNDARY: Judgments about what is true are the discovery's job: rank the problems, weigh the evidence, and say which problems limit which. Decisions about what to build belong to the north star, which is written with the whole context in view.
+“Two developers wrote code that already existed because they couldn't find it” tells a north-star author what went wrong. “We need semantic search” quietly commits them to a solution.
+//BOUNDARY: Ranking the problems requires judgment. Choosing outcomes belongs to the north star and choosing an implementation belongs to design.
 
 **Depth**
-- A solution stated in a discovery disguises a decision as evidence, and every later document inherits it without questioning it
-- Rank problems by the weight of the evidence, not by which solution sounds exciting. Where one problem limits the others, say so
+- A solution stated as a problem disguises a decision as evidence, and every later document inherits it without questioning it
+- Rank problems by the weight of the evidence and what each costs the people affected. Where one problem limits the others, say so
 - The evidence will frame some decisions it can't make. Hand each one on with the evidence that frames it. Apply the open-questions admission test: complete the sentence "this has to wait because only ___ can say". If the blank is a person (someone with the authority, the taste, or knowledge the repository doesn't have), add the question to the owning project's `docs/open-questions.md` and link it from here. Otherwise it goes to the north star
 
 ## Capsule: DeclaredBlindSpots
 
 **Invariant**
-A discovery names the sources it couldn't consult.
+A discovery says where the evidence ends and how that limits the answer.
 
 **Example**
 "There is no enterprise feedback; every interview subject came from one team of nine." This sits next to the ranking it weakens. "Firefox was not measured, because the application isn't installed." This is recorded as a gap and never filled in by guessing.
 //BOUNDARY: An unnamed gap reads as "there was nothing to find". A north star built on unnamed gaps treats them as certainties.
 
 **Depth**
-- For each blind spot, say what consulting it could change. That tells the north-star author how much weight the ranking can bear
+- Name relevant sources you couldn't consult and say what each could change. If the reader supplied the whole record, explain what it leaves unanswered. You needn't guess what other records exist
 - "Users don't do X" and "our instruments can't see X" are different findings. Say which one you have
 
 ## Who reads it
@@ -86,8 +90,8 @@ A discovery names the sources it couldn't consult.
 |--------|----------------|
 | The person who asked | The answer, first, and evidence they can spot-check without redoing the work |
 | The north-star author | The list of problems and their context, complete enough to write the outcomes from this document alone |
-| A person reviewing a discovery | Five minutes to judge: are these the real problems, and what is missing? |
-| Future sessions | A record of why these things were believed, for when the north star is questioned |
+| A person reviewing a discovery | The link between the evidence and the judgment, including what is missing |
+| Future sessions | The reasoning behind the answer and the evidence to revisit if the direction changes |
 
 ## Structure: the answered question
 
@@ -119,49 +123,45 @@ Restating the question exposes differences in understanding before the reader go
 
 ## Structure: the discovery
 
-The findings document sits next to the north star it will feed. The research documents sit with the rest of the repository's research.
+Keep the [topic files](../research/research.md) with the project's research. Put the findings where the reader will start, alongside the topics for a standalone inquiry or where the north star belongs for ODAD. If there's no project convention, keep the files together and start at `findings.md`. Link the files with relative Markdown links.
 
 ```markdown
 ---
-description: Discovery for [capability], the problems its north star must solve, ranked by evidence
+description: [What the reader wants to know and what the research establishes]
 tags: [findings, discovery, ...]
-verified: { "commit": "[the commit the research documents were read at]" }
 ---
 
-# [Capability]: Discovery
+# [The reader's question]
 
-**Question**: What problems should the [capability] north star solve, and in
-what context do they occur?
-
----
-
-**Finding**: [The problems, ranked by the weight of their evidence. Make it
-complete: a north-star author who stops here should know every problem.
-Where one problem limits the others, say so.]
-
----
-
-## The context that limits what counts
-[The constraints the system operates under, which filtered every finding below.]
+[What are they trying to achieve? Give the answer in those terms, including
+any uncertainty that changes it. For ODAD, give the complete ranked list
+of problems here and say which ones limit the others.]
 
 ## The research
-| Document | Source | What it establishes |
-|----------|--------|---------------------|
 
-## Problem: [name]
-[What is true and what it costs, with citations into the research documents.]
-> [research document, section](link): what it shows
+| Topic | Sources | What it establishes |
+|-------|---------|---------------------|
+| [Topic](topic.md) | [Sources] | [What a reader can check here] |
 
-## Open questions handed on
-[Decisions the evidence frames but can't make, each with the evidence that
-frames it. The ones the north star can settle go to it. The ones only a
-person can settle go to the owning project's `docs/open-questions.md`, and
-are linked here.]
+## [A conclusion that needs explaining]
 
-## Not consulted
-[Sources that would be relevant, why they weren't available, and what each
-could change.]
+[How the evidence bears on the question. Explain which constraint or
+priority matters here, and how you weighed any conflicting evidence.]
+
+> [Observation](topic.md#section) [What it supports and where it stops.]
+
+## What remains open
+
+[Which questions the evidence frames but can't settle, and who can
+settle them. Link each to the evidence.]
+
+## What we couldn't check
+
+[What the record leaves unanswered. Name relevant sources you couldn't
+consult, why and what each could change.]
 ```
+
+A small discovery can put the links and limits in a paragraph. For ODAD, keep the research table and hand on the open questions so a north-star author can follow them.
 
 ## Deciding what to include
 
@@ -174,9 +174,9 @@ could change.]
 | An uncertainty section | Any claim rests on indirect or incomplete evidence |
 | A section for a second audience | The asker and the team need different depths of detail |
 | verified | Always, when the evidence can be checked: a commit for the repository, a date for the web |
-| The research table | In a discovery, so the reader can see at a glance what was consulted |
-| Open questions | In a discovery, for decisions the evidence frames but can't make. Link a person's decisions out to `docs/open-questions.md` |
-| Not consulted | In a discovery, always. Leaving it out would suggest the coverage was complete |
+| The research table | For ODAD and whenever it helps readers navigate the topic files |
+| Open questions | For choices the evidence leaves open. In ODAD, link a person's decisions to `docs/open-questions.md` |
+| Limits of the evidence | In every discovery. Silence can make a partial answer sound complete |
 
 ## Questions to ask
 
@@ -191,7 +191,8 @@ After drafting:
 - Is each source next to the claim it supports?
 - Have you described what exists, or guessed at why?
 - Would the person who asked understand every term in the answer?
-- For a discovery: could the north-star author write the outcomes from this document alone? Which source you didn't consult would most change the ranking?
+- If the reader's priorities changed, could they see which conclusions to revisit and which evidence still holds?
+- In ODAD, could the north-star author write the outcomes from this document alone? Which missing source could change the ranking?
 
 ## Why this works
 
@@ -221,7 +222,7 @@ See `../citing-sources/` for the URL format on each platform.
 | Internal detail the asker can't use | Buries the answer. Put it in a section for the team |
 | A solution inside a problem statement | Disguises a decision as a fact, and the north star inherits it without question |
 | Copying research into the findings | The copies drift apart. Cite instead |
-| Problems left unranked | If every problem looks equal, the reader learns nothing. Ranking is the judgment you owe them |
+| ODAD problems left unranked | If every problem looks equal, the reader learns nothing. Ranking is the judgment you owe them |
 | Unmentioned gaps | Silence reads as "there was nothing to find" |
 
 ## Before and after
@@ -253,12 +254,11 @@ The first tells a story. The second answers the question.
 - [ ] Effects are stated, not just actions
 - [ ] No guesses about intent, and no timelines
 - [ ] Gaps and uncertainties are stated
-- [ ] Discovery: problems are ranked, with no verdict about what to build
-- [ ] Discovery: the research table is present, one research document per source
-- [ ] Discovery: open questions are handed on with their evidence, to the north star or to `docs/open-questions.md` when only a person can decide
-- [ ] Discovery: sources not consulted are named, with what each could change
+- [ ] The findings explain what the evidence means for the reader's stated direction
+- [ ] In discovery, each topic has one linked Markdown file and the reader knows what the evidence leaves open
+- [ ] In ODAD, the research table links every topic and the problems are ranked without choosing a solution
+- [ ] In ODAD, open questions go with their evidence to the north star or to `docs/open-questions.md` when only a person can decide
 
 ## Exemplars
 
-`exemplar.md` is an answered question: how SMS delivery works.
-`exemplar-discovery.md` is a discovery: research documents pulled together into the problems a north star must solve.
+[How SMS delivery works](exemplar.md) answers a question directly. [Can we report a failure rate?](../research/search-measurement.md) and [Which problems should we tackle first?](exemplar-discovery.md) show how the same evidence serves a standalone inquiry and an ODAD discovery.

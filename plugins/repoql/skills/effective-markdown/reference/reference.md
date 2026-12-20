@@ -1,135 +1,61 @@
 ---
-description: Guide for writing reference documents — queryable data with a markdown data dictionary.
-tags: [skill, effective-markdown, reference]
+description: Choose an existing source, CSV or linked .rqlobject records for lookup, then check what the published query actually returns.
+tags: [skill, effective-markdown, reference, csv, rqlobject, relationships, sql]
 ---
 
-# Writing Reference Documents
+# Writing a reference
 
-A reference is a dataset with a data dictionary: facts in CSV, meaning in markdown beside it. Agents query the data with tools; the markdown explains what the rows mean, how to query them, and how to keep them current. As the data grows, the markdown does not.
+Start with a question someone will ask more than once. “Which services does export call?” and “Which services have to be up for export to succeed?” can have different answers. What would a reader have to know to tell them apart?
 
-## When Reference, When Gestalt
+## Where should the facts live?
 
-| Need | Document Type |
-|------|---------------|
-| "What is X and how does it fit?" | Gestalt |
-| "What are the facts about X?" | Reference |
-| "Which of these relate to X?" | Reference |
-| "Why does X work this way?" | Gestalt |
+If an existing source already answers the question, teach readers how to query it. A second inventory gives someone two places to update. When you own the data, choose the simplest format that lets the reader get the answer.
 
-Reference assumes you already understand the thing and need its facts. If you need to understand it first, that's gestalt.
+| What the reader needs | A good fit |
+|---|---|
+| A few stable values beside an explanation | A Markdown table |
+| A list that changes with the code | A query, a link or a [transclusion](help:///tools/read-transclusion.md) of the relevant source |
+| Rows with the same fields, such as service names and owners | CSV with a header and stable keys. A separate table of pairs works well for a simple relation. |
+| Records people search for by meaning, with parts they can read separately and relationships they can query with reasons | One `.rqlobject` per record, with Markdown content and explicit edges |
+
+A Markdown link already lets readers follow a connection. Use an explicit edge when the *meaning* of that connection affects the answer. In the [service catalog](exemplar.md), two services appear in the same operation. Only one can prevent it from finishing.
+
+Consider the same two services in a different catalog. Suppose all anyone needs is a list of caller and callee pairs. A CSV with two columns can answer that. Adding a role column can distinguish optional calls, too. The [example](exemplar.md) uses an RQL object because the same catalog also needs to explain the operation. Support can open the explanation of one step directly. An engineer can query dependencies from that step or from the whole operation across the catalog.
 
 ## Capsule: DataGuidanceSplit
 
 **Invariant**
-Data goes in CSV. Guidance goes in markdown.
+Keep each fact where someone can maintain it, and explain what a reader may conclude from it.
+
+**Why**
+The same pair of names can describe several relationships. A query can return exactly the rows the author intended and still lead the reader to a wrong conclusion.
 
 **Example**
-Service catalog: `services.csv` (facts, notes, GUIDs), `service-calls.csv` (relationships), `service-catalog.md` (column meanings, common queries, maintenance).
-//BOUNDARY: If it fits a row, CSV. If it explains how to use the rows, markdown.
+Analytics is required for counting a download. Export uses Analytics but can deliver the file without it. A reader asking what can stop delivery needs both the role of the service and the scope of the claim.
+//BOUNDARY: A missing edge means the catalog makes no claim unless you have established that it covers every case.
 
 **Depth**
-- All facts including descriptions and notes → CSV
-- Relationships as separate CSVs (calls, events-publish, events-consume) — a relation is its own table, never a wide column of blanks
-- Markdown provides: column meanings, common queries, pre-computed summaries, maintenance procedures
-- Multiple CSVs better than one wide CSV with nulls
 
-## Capsule: EnumerateOrDiscover
+- Define the unit. Is one row a service, an operation, a call attempt or a distinct caller and callee pair?
+- Identify it with a stable key. Say which names can change or repeat and which fields are safe to join on.
+- Explain what an empty field means. If “unknown” and “none” would lead to different decisions, give the reader a way to tell them apart.
 
-**Invariant**
-Enumerate finite sets; teach discovery for infinite sets.
+## How will someone find new records?
 
-**Example**
-50 services → list them all. 1000+ metrics → teach naming patterns and discovery queries.
-//BOUNDARY: If enumeration would go stale or be incomplete, teach discovery instead.
+For a fixed vocabulary you own, list every value and its meaning. For a growing collection, give the query that finds its members, one known result and the rule for including it. Someone adding the next record should know where it belongs, how to verify it and what will pick it up automatically.
 
-**Depth**
-- Enumerate when: finite, stable, countable (services, error codes, format tokens)
-- Teach discovery when: too large, dynamic, unbounded (metrics, API endpoints, config)
-- Discovery patterns: naming conventions, query templates, exploration techniques
-- Rows only for common/critical items when teaching discovery
+For CSV, use a header and consistent columns. In RepoQL, semantic search can find a table by its headline and columns. Use [CSV queries](help:///formats/csv.md) to find individual rows. If someone searches for “who owns Analytics”, give them that language in the accompanying Markdown and a query they can adapt to another service.
 
-## The Data
+For an RQL object, write the headline for someone choosing between records. Put the terms someone would search for and the facts they need to recognise a match in `structure`. Use `content` to explain the record. Give a part a stable node key if someone will want its own address. Put values used for filtering in `properties` and connect records with edges. A word that appears only in a property can be missing from the readable text. Give readers the vocabulary they need in the explanation, too. The [format guide](help:///formats/rqlobject.md) defines the schema and views.
 
-One CSV per entity; one CSV per relationship. Uniform columns, header row always, no nulls-by-convention.
+## Check the answer against the source
 
-- Every row the same shape — a column that is usually blank belongs in another file
-- Stable keys — rows get referenced from other CSVs and from prose
-- Notes are data too — a `notes` column beats per-row prose in the markdown
+Run the published query. Check one row you expect and one plausible result it should leave out. Drop a filter you think matters. Would the example catch the mistake? In the service catalog, removing the scope filter admits a different part of the operation. Removing the role filter admits an optional service.
 
-## The Data Dictionary
+If you have the schema but can't access the records, try a small fictional dataset. Include a case where two mistakes would cancel out in the total. For instance, one service has two owners and another has none. A count of two owners for two services can hide both exceptions. Check which names come back. Say what you tested with invented rows and what still needs checking against real data. Label a query you couldn't run as untested.
 
-The markdown beside the data answers what the CSV cannot:
+Also check the result through the views readers use to find it. The CSV indexer and the `csv` query can disagree about an all-text header. A working owner lookup can coexist with a headline that counts the header as a service.
 
-- **Column meanings** — including the semantics of values ("tier 1 = platform down if this is down")
-- **Common queries** — the questions this reference exists to answer, ready to run
-- **Pre-computed summaries** — the two or three aggregates everyone wants, cheaper to read than derive
-- **Gotchas** — the misreadings that actually happen, as wrong/right/why
-- **Maintenance** — how rows get added, verified, retired
+Can you trace each distinction to evidence? If a query returns nothing, check the scope, the indexed data and the way the relationship was recorded before concluding it's absent.
 
-## Structure
-
-```markdown
----
-description: Reference for [topic] — [what the data covers]
-tags: [reference, ...]
-verified: { "commit": "[the commit the data was checked at]" }
----
-
-# [Topic]
-
-[One sentence: what the data covers. Facts live in `<name>.csv`; this document explains how to use them.]
-
-## The Companion Data
-
-[`<entity>.csv` — one row per <entity>, uniform columns]
-[`<entity>-<relation>.csv` — one row per <relationship>]
-
-## Column Meanings
-
-| Column | Meaning |
-|--------|---------|
-| ... | ... |
-
-## Quick Reference
-
-| Need | Query |
-|------|-------|
-| ... | ... |
-
-## Gotchas
-
-| Wrong | Right | Why |
-|-------|-------|-----|
-| ... | ... | ... |
-
-## Maintenance
-
-[How rows are added, verified, retired]
-```
-
-## Worth Asking
-
-Before writing:
-- Is this for lookup or understanding? (If understanding, write a gestalt)
-- What are the entities and relationships? One CSV each.
-- What questions will readers bring? Those are your Quick Reference rows.
-
-After drafting:
-- Could an agent answer a question from the CSV alone, using the dictionary to interpret it?
-- Is any fact living in prose that belongs in a row?
-- Are relationships their own files, or wide nullable columns?
-- Would the markdown survive the data tripling in size, unchanged?
-
-## Checklist
-
-- [ ] Facts in CSV; meaning in markdown — nothing duplicated between them
-- [ ] Each relationship its own CSV, never sparse columns
-- [ ] Column meanings documented, including value semantics
-- [ ] Common queries ready to run
-- [ ] Gotchas recorded as wrong/right/why
-- [ ] Markdown does not grow with the data
-- [ ] Clear boundary with gestalt (lookup vs understanding)
-
-## Exemplar
-
-See `exemplar.md` — a service catalog: two CSVs and the dictionary that explains them.
+When a fact changes, update the explanation, the properties or edges that express it, and any affected examples together. Read the result as a document and run the query again. Both readers should get the same answer.

@@ -1,106 +1,56 @@
 ---
-description: Guide for structuring research documents.
-tags: [skill, effective-markdown, research]
+description: How to organise the evidence for a discovery by topic so readers can use it again when the question changes.
+tags: [skill, effective-markdown, research, discovery]
 ---
 
-# Writing Research Documents
+# Writing research documents
 
-**Use the `research` skill before writing a research document.** That skill covers how to do the research. This guide covers how to present it. If you haven't used that skill yet, stop and use it now.
+Imagine opening a search result and recognising the solution to your problem. Now imagine opening the very same result, reading it twice and asking a colleague for help. The search log records one click either way.
 
-A research document reports what the sources say so that someone else can decide. It never makes the decision for them.
+A person deciding whether to count clicks as successes needs that distinction. So does the colleague who keeps getting interrupted. They need different answers, but they can share the research.
 
-## Structure
+The `research` skill guides the inquiry from the start. Every discovery leaves **one Markdown file per topic** and **one [findings document](../findings/findings.md)**. These are the two halves of the same job. This guide covers the topic files.
 
-Research usually compares options, so structure it for comparison.
+## Where does one topic end?
 
-```markdown
----
-description: Research for [the decision this informs], [the landscape surveyed]
-tags: [research, ...]
-verified: { "date": "[YYYY-MM-DD, the day the sources were read]" }
----
+Name a file for a question someone might come back with. "How do developers find code when they don't know its name?" is one topic. Put the query logs and interviews that bear on it together. Readers can see where the two agree, where they conflict and what each can tell them.
 
-# [Topic] Research
+Would someone come back separately to understand how developers inspect the matches they get? Give that question its own file. The same interviews may answer both questions. Cite the relevant passage in each file. If two topics need the same observation, record it once and link to it from the other.
 
-Research for [the decision this informs].
+Keep comparable options together when the comparison answers one question. A new source, a second researcher or another row in a table is no reason to split a topic. Where an existing document already covers the topic, check it and link to it.
 
-## Context
-[The decision, the scope, and the constraints]
+## What can the reader rely on?
 
-## [Option or area A]
-[Facts, capabilities, limitations, and what practitioners say about it]
-> [Source](link): what it establishes
+Describe the scope early. Gather related observations under headings a reader could link to. Tables help people compare like with like. Prose gives you room to show why two apparently comparable numbers measure different things.
 
-## [Option or area B]
-[The same, for B]
-> [Source](link): what it establishes
+Keep the source beside each claim. When a source gives an opinion, say whose it is. Preserve the disagreement if the evidence leaves it open.
 
-## Comparison
-| Dimension | Option A | Option B |
-|-----------|----------|----------|
-| [Metric]  | [Value]  | [Value]  |
+| Source | What a reader needs to check the claim |
+|--------|-----------------------------------------|
+| Telemetry | The query, time window and population for each number. Which events could the instruments miss? |
+| Interviews and feedback | Who said what, the sample and how it was selected. Quote word for word where the exact words matter |
+| The market and the web | A link, publisher and publication date where available. `verified.date` records the day you read the sources |
+| Existing architecture | The code, commit and line range. Use `verified.commit` for the revision you checked |
+| Existing research | A link to the relevant section and the limits of what it established |
+| Records supplied by the reader | Identify the record and passage. If you only saw a summary, attribute it to whoever supplied it. Leave out links and verification details you don't have |
 
-## Gaps
-[What you couldn't find out]
-```
+A calculation someone can repeat from the observations belongs with them. Show the inputs and the arithmetic. Explain what the result means for the decision in the findings.
 
-## Formatting
+Use each source's rules wherever it appears. A file that draws on code and the web can carry both verification keys.
 
-- **Tables** for feature matrices and direct comparisons
-- **Prose** for context, nuance, and what practitioners say
-- **Sources next to the claims they support**, not collected at the end
-- **Dates wherever freshness matters**: the day you did the research goes in `verified`, and each source's own publication date goes next to the source
+## Where does judgment belong?
 
-## Kinds of source
+"Seven of the nine developers interviewed said they routinely scrolled past the first screen" belongs with the evidence. So does the observation that the log records which result they clicked and never asks whether it helped.
 
-Research usually compares options, benchmarks, or licenses. It can also survey a single kind of source, reporting what that source says without drawing conclusions. Each kind of source has its own rules of evidence:
+"Counting a click as success could hide the very failures we're trying to measure" belongs in the findings. The reader can now see how you got there. If they dispute what success means, they can still use the research.
 
-| Source | Rules of evidence |
-|--------|-------------------|
-| Telemetry | Record the query, the time window, and the population next to every number, so that anyone can run it again. "Users don't do X" and "our instruments can't see X" are different findings; say which one you have |
-| Interviews and feedback | Say who said what. Quote word for word where the exact words matter. State the sample, so its bias is visible |
-| The market and the web | Note dates, because the web has no commit to point at and its claims go stale. `verified` holds the day you read the sources; each source's publication date goes next to it |
-| Existing architecture | Point to the code, with commits and line ranges. This is the strongest kind of evidence. `verified` holds the commit |
-| Existing research | Cite the document that already exists. Don't gather it again |
+## Read the same evidence twice
 
-Keep each document to one kind of source, so the whole document follows one set of rules of evidence.
+Start with [finding existing code](finding-code.md) and [inspecting search results](inspecting-results.md). In this fictional example, two people come to that research with different questions.
 
-## Before and after
+- A team lead wants to know [whether they can report a failure rate](search-measurement.md).
+- A team about to invest in search asks [which problems matter most](../findings/exemplar-discovery.md). They also need the [constraints on where search runs](local-search.md) and an existing [survey of embedding models for laptops](exemplar.md).
 
-What you will be tempted to write:
-```
-Option A has better performance and cleaner API design,
-making it the clear choice for our use case.
-```
+Read the openings side by side. What would the team lead lose if you gave them the second answer?
 
-What to write instead:
-```
-| Metric | Option A | Option B |
-|--------|----------|----------|
-| p99 latency | 50ms | 120ms |
-| API style | REST | GraphQL |
-
-Option A is widely used for workloads where latency matters.
-
-> [Benchmark source](link)
-```
-
-The first makes the decision. The second gives the reader what they need to make it.
-
-## Before finishing
-
-Check the document:
-
-1. **The purpose is clear.** The reader knows which decision this informs by the end of the first paragraph
-2. **Sources are present.** Every claim has a source next to it
-3. **Gaps are stated.** What you couldn't find out is written down
-4. **It stays neutral.** No recommendation crept in while you were writing
-5. **Dates are noted.** It is clear how current each source is, where that matters
-
-## Exemplar
-
-`exemplar.md` surveys embedding models for developer laptops.
-
-## Template
-
-`template.md` is the structure, with a self-check.
+The [topic template](template.md) shows what to keep with each observation.

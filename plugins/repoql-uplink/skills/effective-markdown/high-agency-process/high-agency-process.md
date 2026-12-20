@@ -1,110 +1,75 @@
 ---
-description: Detailed guide for high-agency process documents.
-tags: [skill, effective-markdown, high-agency-process]
+description: Help readers exercise judgment in unfamiliar situations. Give them a real choice, the evidence that matters and room to reach their own answer.
+tags: [skill, effective-markdown, high-agency-process, judgment, questions, teaching]
 ---
 
-# Writing High-Agency Process Documents
+# Writing a high-agency process
+
+Imagine two bird lists from the same wood. Two photographers spent the morning there and signed a list of 38 species. A volunteer spent ten minutes in a hide and turned in a much shorter list. None of them listed a rail. Which watches would you count as having no rail detections?
+
+Their field notes tell you the photographers listed only birds they could photograph for a newsletter. The volunteer listed every bird she saw or heard.
+
+**Imagine a rail called once from out of sight. If they all heard it, whose list would have changed?**
+
+Now imagine it stayed quiet. What would you be willing to say about the wood itself?
+
+## What did you have to think about?
+
+You may have started by weighing the time spent in the field. Once you imagined the call, you had a way to tell whether a blank meant anything. The short watch could tell you what the volunteer detected. Even her complete list couldn't tell you everything that was there.
+
+Now try this at a library. Its register of lost books is empty. If a reader lost a book, what would have to happen for it to appear in the register?
+
+Think of the judgment you're trying to pass on. What question would help someone notice what *you* notice in a situation you've never seen?
 
 ## Capsule: QuestionsDoTheWork
 
 **Invariant**
-Questions prompt thinking; explanations prompt nodding. Ask, don't tell.
+Give the reader a question they can answer only by reasoning about the situation in front of them.
+
+**Why**
+Someone can agree that maintenance matters without picturing a single thing their team would have to maintain.
 
 **Example**
-Wrong: "High-agency documents should use questions to prompt thinking."
-Right: "What would a fresh reader need to succeed here?"
-//BOUNDARY: If someone could nod along without actually thinking, you're explaining, not asking.
+“If we had to remove this software library tomorrow, how would a customer open a file they saved ten years ago?” A useful answer might involve reading the file format, finding a second implementation or trying an old file.
+//BOUNDARY: If the reader needs a fact to reason with, give it to them. Guessing what the author knows is a poor test of judgment.
 
 **Depth**
-- Questions force simulation; explanations allow passive consumption
-- Create conditions for thinking, then trust the reader
-- Space matters — if you've filled it, there's nothing left for them to do
+
+- What would an intelligent newcomer be tempted to do? What would they be right about?
+- Which consequence would they have to imagine to notice what they were overlooking?
+- Could they give the same answer without looking at their situation? If so, give the question something concrete to turn on.
+
+## How much of the experience should you keep?
+
+Suppose your notes say “We left the photographers out of the count.” A successor could easily discard a careful all-day survey by a photographer who recorded everything. What did people believe the long lists told them? What was in the field notes that changed their minds? What could they still use the photographs for?
+
+Keep the reader close to what was known at the time. Let them see why the first choice made sense before they meet the evidence that overturned it. If the experience came from an exchange, read through the correction and the response to it. Link to the passage where the distinction became clear when your audience can access it. Label an invented situation as an example, as with the bird lists here.
+
+Sometimes the reader has lived through enough of the situation already. In [Choosing Dependencies](exemplar.md) the reader brings a real candidate and a real codebase. A question about their own files can do more than a long account of somebody else's migration.
+
+## What is theirs to decide?
+
+Give the reader the objective, the constraints that actually bind them and the evidence they can use. Suppose volunteers need to decide which materials to keep after a print job. “Keep the last copy of the approved artwork safe” is a limit. “What changes did we promise the customer we could make next year?” helps them decide which working files to keep. Those two sentences belong together.
+
+If readers also need an exact sequence to make and verify a backup before deleting anything, give them that [procedure](../low-agency-process/low-agency-process.md) where they do the work.
+
+If someone will review the decision, ask for what that person needs to understand it. The deciding observation might be a failed experiment, a customer commitment or the cost of an alternative. Let the reader choose how to show it.
 
 ## Capsule: DiverseOutputs
 
 **Invariant**
-High-agency processes produce diverse outputs; if results look like mirrors of each other, you wrote a template.
+Leave room for the reader's circumstances to change what they investigate and what they decide.
+
+**Why**
+A page can ask a dozen questions and still prescribe the answer. Watch what the reader actually looks into when the facts change.
 
 **Example**
-A high-agency process for evaluating business viability works for a tech startup, a shrimp farm, or a convenience store. The considerations are completely different, but the way of thinking adapts. If all three analyses looked structurally identical, the process was actually a template disguised with questions.
-//BOUNDARY: Uniformity signals the process did the thinking, not the reader.
+One team tries regenerating its previews without a library. Another tries opening an old customer file. Both teams may keep the library. What did they each learn about the cost of replacing it?
+//BOUNDARY: Agreement is compatible with independent judgment. Different wording or different headings tell you little about it.
 
 **Depth**
-- High-agency trusts judgment; judgment varies by context
-- Same questions, different answers — that's the point
-- The way of thinking is malleable; the output format is not prescribed
-- If you want uniform outputs, write a low-agency process honestly
 
-## Where You Are
-
-You scored high on high-agency process. You're not trying to inject facts or coordinate steps—you're trying to change how someone thinks.
-
-## Core Objective
-
-Provide context, define success, ask the questions that matter. Then get out of the way.
-
-## Worth Exploring
-
-- What way of thinking are you conveying?
-- Can you say it in one line someone would quote?
-- Would this apply beyond the immediate situation?
-- What single question would prompt the thinking you want?
-- If you imagine a fresh reader—what would they actually need?
-
-On what you've drafted:
-- Are you explaining, or are you asking?
-- Could someone nod along without actually thinking?
-- Is there space, or have you filled it?
-
-## Required Practices
-
-- Questions do the work
-- Commentary dilutes—cut it
-- Core insight fits one screen
-- One closing line that compresses the insight
-- Use the todo tool to make thinking visible
-
-For human audiences: consider diagramming the lens (mermaid). Humans see patterns visually that they'd miss in tables.
-
-## Using Todos
-
-The todo tool makes your thinking visible without prescribing the path.
-
-**The philosophy**: You decide what matters. The todos show your interpretation of the questions, not compliance with a checklist. Different readers following the same high-agency process should produce different todo lists—if todos look identical, you've collapsed into low-agency.
-
-**What goes in**: Your response to the questions. What you're exploring, what you've decided matters. The todos are your trail, not a template.
-
-**What stays out**: Don't convert the document's questions into a checklist. That defeats the purpose.
-
-## Success Looks Like
-
-- Quotable core insight
-- Questions that force simulation, not compliance
-- Transfers to contexts you didn't anticipate
-- The reader thinks differently afterward
-
-## The Transformation
-
-You will write this:
-```
-High-agency documents should use questions to prompt thinking rather than prescribing steps.
-```
-
-Write this instead:
-```
-What would a fresh reader need to succeed here?
-```
-
-One explains. One enacts.
-
-## Exemplar
-
-See `exemplar.md` — a document that does the thing without talking about doing the thing.
-
-## Template
-
-See `template.md` — a structural compass, not a form to fill.
-
-## Final Thought
-
-Create conditions for thinking. Then trust.
+- Try the draft on a superficially similar case in which your usual answer would fail. Can the reader find the difference?
+- Try it in a different field. Which question still helps? Which assumed knowledge did you leave behind?
+- If the reader sees a sound option you hadn't imagined, can the guidance accommodate it?
+- The [drafting exercise](template.md) can help you find the question in your own experience.

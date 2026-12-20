@@ -16,6 +16,10 @@
 //
 // Every help:///skills/ address in the source becomes a path relative to the file that holds it. An address
 // that reaches a skill the plugin does not carry, or a file that does not exist, fails the run.
+//
+// A source skill can also link to a help page beside the skills, by a relative path that only resolves in
+// RepoQL.Core. That link becomes the page's help:/// address, which the agent reads through RepoQL. A line
+// that transcludes help pages becomes the read call that returns them.
 import { cpSync, existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "fs";
 import { dirname, join, posix, relative, resolve } from "path";
 import { fileURLToPath } from "url";
@@ -97,7 +101,7 @@ for (const plugin of PLUGINS) {
       for (const [file, from] of Object.entries(EXTRAS[plugin]?.[name] ?? {})) {
         const key = posix.join(name, file);
         const text = source(join(SOURCE, from));
-        writeFileSync(join(skills, name, file), localize(applyRules(text, from), key, carried, skills, `${plugin}/${key}`));
+        writeFileSync(join(skills, name, file), localize(applyRules(addressHelp(text, from, `${plugin}/${key}`), from), key, carried, skills, `${plugin}/${key}`));
       }
       continue;
     }
@@ -111,7 +115,7 @@ for (const plugin of PLUGINS) {
       for (const file of markdownFiles(target)) {
         const key = posix.join(name, relative(target, file).split("\\").join("/"));
         const text = source(file);
-        const adapted = localize(applyRules(text, key), key, carried, skills, `${plugin}/${key}`);
+        const adapted = localize(applyRules(addressHelp(text, key, `${plugin}/${key}`), key), key, carried, skills, `${plugin}/${key}`);
         writeFileSync(file, key === `${name}/SKILL.md` ? frontmatter + split(adapted).body : adapted);
       }
     } else {
@@ -170,6 +174,23 @@ function applyRules(text, key) {
     text = next;
   }
   return text;
+}
+
+/**
+ * Give a help page outside the skills its help:/// address. `key` is the source file's path under the skills
+ * folder, so a link that climbs out of that folder names a page the plugin does not ship.
+ */
+function addressHelp(text, key, where) {
+  const linked = text.replace(/\]\(((?:\.\.\/)+[^)#\s]+)(#[^)\s]*)?\)/g, (link, path, anchor = "") => {
+    const page = posix.normalize(posix.join("skills", posix.dirname(key), path));
+    if (page.startsWith("skills/")) return link;
+    if (page.startsWith("../") || !existsSync(join(SOURCE, "..", page))) {
+      failures.push(`${where}: ${path} names a help page that does not exist`);
+      return link;
+    }
+    return `](help:///${page}${anchor})`;
+  });
+  return linked.replace(/^@(help:\/\/\/\S.*)$/gm, (line, address) => `\`read("${address}")\``);
 }
 
 /** Turn each help:///skills/ address into a path relative to the file at `key`, and check that it resolves. */

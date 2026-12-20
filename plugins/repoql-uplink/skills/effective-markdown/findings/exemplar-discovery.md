@@ -1,85 +1,65 @@
 ---
-description: Discovery for a fictional local code-search tool — the problems its north star must solve, ranked by evidence.
+description: Which search problems a fictional team needs to solve so developers can reuse private code on their laptops.
 tags: [findings, discovery, code-search]
 ---
 
-# Local Code Search: Discovery
+# Finding code we can reuse
 
-**Question**: What problems should a north star for local code search solve, and in what context do they occur?
+**Which problems should we tackle first if we want developers to reuse code the team has already written?**
 
----
+1. **People miss existing implementations when they don't know the name.** Two developers described writing code they already had. All nine described asking a colleague to find where something was done.
+2. **People have to dig for matches even when the right words are in the code.** Results come back in path order. Seven developers said they routinely scroll beyond the first screen.
+3. **People can lose confidence in results they can't check.** Only two developers described this, but both abandoned the tool in question. This limits what we can gain on the first two problems. More useful matches help only if people trust them enough to use them.
 
-**Finding**: Four problems, ranked by the weight of their evidence.
-
-1. **Search misses what developers mean.** 41% of search sessions contain a chain of reworded queries, with a median of three. Every developer interviewed said they ask a colleague when they need to know where something is done.
-2. **Results are ranked by where a string appears, not by which match matters.** Results are sorted alphabetically by path. When a session ends in a click, 63% of those clicks are below the first screen.
-3. **Developers abandon results they can't check.** Both developers who tried a cloud semantic search tool gave it up because they couldn't tell why it ranked results as it did, not because it was inaccurate. This problem limits the first two: better recall that nobody can explain goes unused.
-4. **Everything has to run on a laptop.** The code is private, policy prohibits indexing it in the cloud, and no team machine has a GPU.
-
----
-
-## The context that limits what counts
-
-The tool runs on developer laptops, next to an IDE and a browser. The laptops have no GPU and 8 to 32 GB of shared memory, and the code never leaves the machine. Findings that assume a GPU, a hosted service, or monitoring the team won't allow were set aside as out of context.
+All three problems have to be solved on developer laptops. The team can't send private code to a cloud service for indexing.
 
 ## The research
 
-| Document | Source | What it establishes |
-|----------|--------|---------------------|
-| `search-telemetry.md` | Telemetry | Six weeks of search-session logs: how often queries are reworded, how far down people click, and how often they give up |
-| `developer-interviews.md` | Interviews | Nine developers from one team, describing in their own words where search fails them |
-| `current-tooling.md` | Existing architecture | What the ripgrep wrapper does today, and where ranking and indexing decisions are made |
-| [Embedding models research](../research/exemplar.md) | Existing research | Which embedding models run acceptably on developer laptops without a GPU |
+| Topic | Sources | What it establishes |
+|-------|---------|---------------------|
+| [Finding code without its name](../research/finding-code.md) | Interviews and session logs | What developers did when they lacked a name and how often they reworded queries |
+| [Inspecting results](../research/inspecting-results.md) | Tool, logs and interviews | How matches are ordered, where people click and why two people stopped using another tool |
+| [Where search can run](../research/local-search.md) | Policy, equipment register and interviews | Which machines and working conditions the team has to allow for |
+| [Embedding models for laptops](../research/exemplar.md) | Existing research | Published memory requirements and CPU measurements |
 
-## Problem: search misses what developers mean
+## Missing the implementation costs more than scrolling
 
-41% of 11,204 sessions contain a chain of reworded queries: the same intent, phrased differently. Chains were identified by edit distance plus clicks on the same results. The median chain is three queries long, and 18% of chains end with no click at all. The interviews agree. grep works for identifiers and fails for concepts, so developers ask a colleague instead.
+When you scroll to the second screen and recognise the function you need, you've lost some time. When you finish searching convinced it doesn't exist, you can spend the afternoon writing it again. That's why missed implementations come first, even though the evidence for scrolling is more widespread.
 
-The cost is not slow search. It is wrong answers that get accepted. Two developers separately described shipping a duplicate implementation because search never showed them the existing one.
+Two accounts establish that duplicate work happened. The logs can't tell us how often. A developer can reword a query and find exactly what they need.
 
-> `search-telemetry.md`, section "Reformulation chains": six-week window, 11,204 sessions, all nine developers opted in. The query used to classify chains is recorded next to the table
-> `developer-interviews.md`, section "Where is this done?": all nine describe failing to find concepts
+> [The interviews and the limits of the rewording count](../research/finding-code.md) explain why we can identify the cost without estimating a failure rate.
 
-## Problem: results are ranked by the wrong thing
+## A relevant match can be a long way down the list
 
-The wrapper sorts results alphabetically by path. There is no relevance score of any kind. When a session ends in a click, the click is below the first screen in 63% of sessions. Seven of the nine developers say scrolling past the first screen is routine.
+A file near the end of the alphabet has to wait its turn however closely it matches. The click records agree with what the developers said about scrolling. Among sessions that ended in a click, 63% ended with one below the first screen. We don't know how many of those clicks helped.
 
-> `current-tooling.md`, section "Result ordering": the sort is `ORDER BY path`, and no relevance signal exists to sort by
-> `search-telemetry.md`, section "Click depth": the percentage is of sessions that end in a click, not of all sessions
+> [Result order and click depth](../research/inspecting-results.md#what-appeared-first) give the sort order, the interview sample and the query.
 
-## Problem: developers abandon results they can't check
+## People need to be able to check a match
 
-Two developers tried a cloud semantic search product, and both stopped using it within a month. Neither said it was inaccurate. One put it this way: "it found things, but I couldn't tell why, so I couldn't tell when it missed."
+Both developers who tried a cloud tool gave it up within a month. One said, “It found things, but I couldn't tell why, so I couldn't tell when it missed.” That is a reason to take trust seriously. Two people trying a different tool on public code give us little basis for predicting how the whole team would respond.
 
-This limits the two problems above. Anything that improves recall has to stay explainable, or developers will stop using it, just as they stopped using that tool.
+> [The cloud trial](../research/inspecting-results.md#could-people-check-why-something-matched) records both accounts and the limits of the trial.
 
-> `developer-interviews.md`, section "The cloud trial": both accounts quoted in full. The sample is two developers out of nine
+## Where any solution has to work
 
-## Problem: everything has to run on a laptop
+The smallest laptop has 8 GB of shared memory. Search shares it with an editor and a browser. Published CPU measurements leave several options open, but none establishes acceptable performance on that machine under load.
 
-Policy prohibits indexing this codebase in the cloud, and no team machine has a GPU. This limits the options but doesn't rule anything out. Embedding models that run on a CPU exist, and they fit in 8 to 32 GB of memory at usable speeds.
+> [Indexing policy and hardware](../research/local-search.md) set the constraints. The [model survey](../research/exemplar.md#resource-requirements) reports measurements on other hardware.
 
-> `current-tooling.md`, section "Deployment constraints": the policy, confirmed with the person who owns it
-> [Embedding models research](../research/exemplar.md): CPU-first models that fit the available memory
+## Open questions for the north star
 
-## Open questions handed on
+- How much coverage is worth trading for results people can check? The [two accounts of giving up the tool](../research/inspecting-results.md#could-people-check-why-something-matched) suggest a cost we haven't measured.
+- Should finding an implementation work across checkouts? [Two interviewees raised it](../research/finding-code.md#what-happened-when-the-name-was-missing), but the log covers a single repository.
 
-- **How much recall is worth how much explainability?** The evidence suggests explainability should win a close call, since the cloud trial failed on it. But nobody has measured the trade-off between the two.
-- **Should search cover one repository or every checkout?** The telemetry covers a single monorepo. The interviews mention trouble searching across repositories twice, which is a signal but not proof.
+## What we couldn't check
 
-## Not consulted
-
-- **Search inside the IDE isn't monitored.** If most conceptual searches happen there, the telemetry understates the first problem. Measuring it could swap the order of problems one and two.
-- **The interviews cover one team of nine.** The sample leans towards backend work in a monorepo. A second team might weigh the ranking problem differently against the trust problem.
-- **Local-first search tools weren't surveyed.** A mature local tool could make adopting one better than building one. That isn't this discovery's question, or the north star's, but the design will need to ask it.
+- [Searches in the editor](../research/finding-code.md) weren't recorded. If developers already find most implementations there, scrolling could deserve first place.
+- [The study covers one backend team](../research/finding-code.md). A team with different working habits could put more weight on checking a match. We would need evidence from them before extending this ranking to other teams.
 
 ---
 
-## Why This Works as an Exemplar
+## What changes with the question?
 
-- **The answer comes first.** The ranked list of problems is complete in the opening. Everything after it is evidence
-- **Reporting and conclusions are kept apart.** Every number comes from a research document. This document only ranks the problems and says how they relate
-- **It describes problems, not solutions.** It never proposes semantic search. The evidence only makes clear what outcomes the north star will need
-- **It says which problem limits the others.** The trust problem is stated as a limit on the first two, so the ranking is a real judgment
-- **It names its blind spots.** Each source it didn't consult says what that source could change, so the reader can see how much weight the ranking can bear
-- **It has no `verified` key, honestly.** The research documents are fictional, so nothing here can be checked against a commit
+Compare the [answer for someone who needs a failure rate](../research/search-measurement.md). Two stories carry weight here because we care about the cost of a miss. They still tell us very little about its frequency. A reader can check both judgments against the same interviews.
