@@ -95,11 +95,16 @@ async function buildOrientation(host: RqlHostManager, config: RepoQlPluginConfig
   const sections = [PREAMBLE];
   sections.push(
     "## Imported Repositories\n" +
-      (imports === null
-        ? "(not checked — the RepoQL host was not running or did not answer in time; repoql_status shows it)"
-        : imports.length
-          ? `Use these URIs directly with repoql_read / repoql_explore / repoql_query:\n${imports.join("\n")}`
-          : "(none — import one with repoql_import)")
+      (imports === "absent"
+        ? "(not checked — the RepoQL host was not running or did not connect in time; repoql_status shows it)"
+        : imports === "silent"
+          ? "(not listed — the RepoQL host did not answer the listing. This orientation names no imports, though there may be some: query Filesystems for them.)"
+          : imports.lines.length
+            ? `Use these URIs directly with repoql_read / repoql_explore / repoql_query:\n${imports.lines.join("\n")}` +
+              (imports.detailed
+                ? ""
+                : "\n(Kinds and connector descriptions are missing: the RepoQL host did not answer the full listing.)")
+            : "(none — import one with repoql_import)")
   );
   if (uplinks) {
     sections.push(`## Accessible Uplinks\n${uplinks}`);
@@ -115,7 +120,8 @@ async function buildOrientation(host: RqlHostManager, config: RepoQlPluginConfig
 
 // Every mounted source except the ones named in the WHERE clause, which the agent already knows or did not ask
 // for: the primary file:///, help, memory, and worktrees. A new kind of mount is listed by default, with its kind
-// in brackets. A host that predates Filesystems.kind rejects this and answers the GitHub-only listing instead.
+// in brackets. A host that predates Filesystems.kind rejects this and answers the roster instead: every mounted
+// source by the same scheme filter, naming neither kind nor universal_concept, so it never narrows the list.
 // The address column is uri from rql 1.7.20 and source_uri before it; COLUMNS picks whichever the host has.
 // The empty branch supplies a null column on hosts predating connector concepts.
 const MOUNTS_SQL =
@@ -126,34 +132,38 @@ const MOUNTS_SQL =
   "FROM (SELECT * FROM Filesystems UNION ALL BY NAME SELECT CAST(NULL AS VARCHAR) AS universal_concept WHERE FALSE) mounts) " +
   "WHERE scheme NOT IN ('file', 'help', 'concept', 'vocabulary', 'worktree') " +
   "AND coalesce(kind, '') NOT IN ('primary', 'worktree') ORDER BY uri";
-const LEGACY_MOUNTS_SQL =
-  "SELECT uri AS line FROM (SELECT COLUMNS(c -> c IN ('uri', 'source_uri')) AS uri FROM Filesystems) WHERE starts_with(uri, 'github://') ORDER BY uri";
+const ROSTER_SQL =
+  "SELECT uri AS line FROM (SELECT scheme, COLUMNS(c -> c IN ('uri', 'source_uri')) AS uri FROM Filesystems) " +
+  "WHERE scheme NOT IN ('file', 'help', 'concept', 'vocabulary', 'worktree') ORDER BY uri";
 const SOURCE_LINE = /^[a-z][a-z0-9+.-]*:\/\//i;
 
 /**
- * The mounted sources, or null when they could not be listed — no host serving
- * (orientation never launches one), or a host too busy to answer in time.
+ * The mounted sources, and whether they carry kinds and connector descriptions. "absent" when no host
+ * connected in time (orientation never launches one, and a starting host can outlast the wait); "silent" when
+ * a host connected and neither query answered.
  */
-async function listImports(host: RqlHostManager): Promise<string[] | null> {
+async function listImports(host: RqlHostManager): Promise<{ lines: string[]; detailed: boolean } | "absent" | "silent"> {
   const client = await host.runningClient(PROBE_TIMEOUT_MS);
   if (!client) {
-    return null;
+    return "absent";
   }
   const ask = (sql: string) =>
     client
       .callTool("query", { sql }, { identity: { agent: `openclaw-repoql/${PLUGIN_VERSION}` }, timeoutMs: PROBE_TIMEOUT_MS })
       .catch(() => null);
   let result = await ask(MOUNTS_SQL);
+  const detailed = !!result && !result.isError;
   if (result?.isError) {
-    result = await ask(LEGACY_MOUNTS_SQL);
+    result = await ask(ROSTER_SQL);
   }
   if (!result || result.isError) {
-    return null;
+    return "silent";
   }
-  return result.rendered
+  const lines = result.rendered
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => SOURCE_LINE.test(line));
+  return { lines, detailed };
 }
 
 /** `rql uplinks` output, or empty when the CLI is missing, slow, or signed out. */

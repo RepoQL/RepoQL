@@ -431,7 +431,26 @@ class HermesPluginBehaviorTests(unittest.TestCase):
         hook = (ROOT / "plugins" / "repoql" / "scripts" / "session-start.sh").read_text(encoding="utf-8")
         plugin = _load_plugin_module()
         self.assertEqual(plugin._LISTING_SQL, re.search(r'listing_sql="(WITH repos AS.*?ORDER BY section, uri)"', hook).group(1))
-        self.assertEqual(plugin._LEGACY_LISTING_SQL, re.search(r'legacy_sql="(.*?)"\n', hook).group(1))
+        self.assertEqual(plugin._ROSTER_SQL, re.search(r'roster_sql="(.*?)"\n', hook).group(1))
+
+    def test_a_host_that_refuses_the_listing_still_names_every_source_and_says_what_is_missing(self):
+        plugin = _load_plugin_module()
+
+        def answer(listing, roster):
+            def run(rql, args, **_):
+                reply = listing if args[1] == plugin._LISTING_SQL else roster
+                return mock.Mock(returncode=reply[0], stdout=reply[1], stderr=reply[2])
+            return run
+
+        refused = (1, "", "Binder Error: column kind not found")
+        rows = (0, "import\tgithub://acme/billing\nimport\tworkos://prod\n", "")
+        with mock.patch.object(plugin, "_run_rql", answer(refused, rows)):
+            self.assertEqual(plugin._query_mounts("rql", "/w"), ([], ["github://acme/billing", "workos://prod"], "roster"))
+        with mock.patch.object(plugin, "_run_rql", answer(refused, refused)):
+            self.assertEqual(plugin._query_mounts("rql", "/w")[2], "silent")
+        absent = (1, "", "No host is running for this repository, and --no-launch suppressed starting one.")
+        with mock.patch.object(plugin, "_run_rql", answer(absent, rows)):
+            self.assertEqual(plugin._query_mounts("rql", "/w")[2], "absent")
 
     def test_repoql_command_runs_host_status_and_uplinks(self):
         def fake_run(cmd, **_kwargs):

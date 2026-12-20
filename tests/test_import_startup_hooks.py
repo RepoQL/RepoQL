@@ -5,14 +5,18 @@ import re
 import tempfile
 import unittest
 
-from hook_support import IMPLEMENTATIONS, ROOT, argv, context_of, hook_env, install_fake, run
+from hook_support import IMPLEMENTATIONS, POWERSHELL_FILE, ROOT, argv, context_of, hook_env, install_fake, run
 
 INVITATION = 'Use the import tool whenever you like to add more.'
 CONCEPTS = 'concept:///** holds the concepts of this repository and its imports.'
 HARNESSES = ('repoql', 'repoql-codex', 'repoql-cursor')
+# Antigravity has a bash hook only.
+SCRIPTS = [(harness, extension) for harness in HARNESSES for extension in ('sh', 'ps1')] + [('repoql-antigravity', 'sh')]
 # The fake runs the hook's own SQL over a mount table, so the cases below hold the query's filter and not only
 # the rendering. SQLite stands in for DuckDB; the two functions it lacks are registered with DuckDB's meaning.
-# A legacy host has no Filesystems.kind, so it rejects the listing query and answers only the GitHub fallback.
+# A legacy host has no Filesystems.kind, so it rejects the listing query and answers only the roster. A busy host,
+# still starting or sweeping, lets the listing pass its deadline and answers the roster; a silent one answers neither.
+# An unreachable host is one rql's probe found no host listening for, and rql says so in those words.
 # The address column is uri from rql 1.7.20 and source_uri before it; the hooks pick it with DuckDB's COLUMNS
 # lambda, which the fake resolves to the one address column its table has. Any other reference to the column
 # fails here as it does in DuckDB.
@@ -24,6 +28,10 @@ address = 'source_uri' if mode in ('legacy', 'listed-before-rename') else 'uri'
 if args[:1] != ['query']:
     sys.exit(1 if args[:1] == ['uplinks'] else 0)
 if mode == 'unreachable':
+    print('No host is running for this repository, and --no-launch suppressed starting one.', file=sys.stderr)
+    sys.exit(1)
+if mode == 'silent' or (mode == 'busy' and args[1].startswith('WITH repos')):
+    print('Query exceeded the 5000ms deadline. Narrow the scope, or raise --timeout-ms.', file=sys.stderr)
     sys.exit(1)
 MOUNTS = [
     ('primary', 'file', None, '', 'file:///'),
@@ -57,7 +65,8 @@ if mode == 'legacy':
     db.executemany('INSERT INTO Filesystems VALUES (?, ?, ?, ?)', [mount[1:] for mount in MOUNTS])
 else:
     db.execute(f'CREATE TABLE Filesystems (kind, scheme, authority, path_prefix, {address})')
-    db.executemany('INSERT INTO Filesystems VALUES (?, ?, ?, ?, ?)', MOUNTS if mode.startswith('listed') else MOUNTS[:6])
+    db.executemany('INSERT INTO Filesystems VALUES (?, ?, ?, ?, ?)',
+                   MOUNTS if mode.startswith('listed') or mode == 'busy' else MOUNTS[:6])
 if mode == 'listed-with-concepts':
     db.execute('ALTER TABLE Filesystems ADD COLUMN universal_concept')
     db.execute("INSERT INTO Filesystems VALUES ('connector', 'workos', 'test', '', 'workos://test', NULL)")
@@ -88,6 +97,19 @@ LISTED = [
     'future://deck (hologram)',
     'nfs://share',
 ]
+# Without the counted listing every source is still named, the workspace's repositories among them, bare.
+ROSTERED = [
+    'github://acme/billing',
+    'github://acme/widgets',
+    'local:///srv/vendor/lib',
+    's3://acme-logs/app/',
+    'workos://prod',
+    'future://deck',
+    'nfs://share',
+]
+BUSY = 'the RepoQL host is still starting or indexing and did not answer the full listing in time'
+REFUSED = 'the RepoQL host did not answer the full listing'
+UNCOUNTED = '(Kinds and concept and vocab word counts are missing: '
 IMPORTS = {
     'listed': LISTED,
     'listed-before-rename': LISTED,
@@ -96,9 +118,11 @@ IMPORTS = {
         'workos://prod (connector) - Trace changes to an identity.',
         'workos://test (connector)',
     ],
-    'legacy': ['github://acme/billing\ngithub://acme/widgets\n' + INVITATION],
+    'legacy': [UNCOUNTED + REFUSED + '.)'],
+    'busy': [UNCOUNTED + BUSY + '.)'],
     'none': ['(none)'],
     'unreachable': ['(not checked'],
+    'silent': ['(not listed', BUSY, 'query Filesystems for them'],
 }
 # What the agent already knows, or mounted for another checkout: never worth a line at startup.
 UNANNOUNCED = ('file:///', 'help:///', 'concept:///', 'vocabulary:///', 'worktree://')
@@ -107,6 +131,8 @@ UNANNOUNCED = ('file:///', 'help:///', 'concept:///', 'vocabulary:///', 'worktre
 def context_from(result, harness):
     if harness == 'repoql-cursor':
         return json.loads(result.stdout)['additional_context']
+    if harness == 'repoql-antigravity':
+        return json.loads(result.stdout)['injectSteps'][0]['systemMessage']['systemMessage']
     return context_of(result, 'SessionStart')
 
 
@@ -122,6 +148,12 @@ class ImportStartupHooksTests(unittest.TestCase):
         self.assertNotIn('rql import', imports)
         self.assertNotIn('(memory:', context)
         self.assertEqual(context.count(CONCEPTS), 1)
+        if mode in ('legacy', 'busy'):
+            self.assertEqual([line for line in imports.splitlines() if '://' in line], sorted(ROSTERED))
+        else:
+            self.assertNotIn(UNCOUNTED, imports)
+        if mode != 'unreachable':
+            self.assertNotIn('not running', imports)
         if mode.startswith('listed'):
             self.assertIn('Use these URIs directly', imports)
             self.assertEqual([line for line in imports.splitlines() if '://' in line], sorted(IMPORTS[mode]))
@@ -134,8 +166,8 @@ class ImportStartupHooksTests(unittest.TestCase):
             self.assertNotIn('## Workspace Repositories', context)
 
     def test_startup_lists_every_mounted_source_and_invites_more(self):
-        for implementation in IMPLEMENTATIONS:
-            for harness in HARNESSES:
+        for harness, implementation in SCRIPTS:
+            if implementation in IMPLEMENTATIONS:
                 for mode in IMPORTS:
                     with self.subTest(implementation=implementation, harness=harness, mode=mode), \
                             tempfile.TemporaryDirectory() as scratch:
@@ -147,13 +179,49 @@ class ImportStartupHooksTests(unittest.TestCase):
                         self.assertEqual(result.returncode, 0, result.stderr)
                         self.assert_listing(context_from(result, harness), mode)
 
-    def test_every_script_sends_the_same_listing_query(self):
-        queries = {re.search(r'WITH repos AS.*?ORDER BY section, uri"',
-                             (ROOT / 'plugins' / harness / 'scripts' / f'session-start.{extension}').read_text(encoding='utf-8')).group(0)
-                   for harness in HARNESSES for extension in ('sh', 'ps1')}
-        antigravity = ROOT / 'plugins/repoql-antigravity/scripts/session-start.sh'
-        queries.add(re.search(r'WITH repos AS.*?ORDER BY section, uri"', antigravity.read_text(encoding='utf-8')).group(0))
-        self.assertEqual(len(queries), 1)
+    def test_every_script_sends_the_same_queries(self):
+        for name, pattern in (('listing', r'WITH repos AS.*?ORDER BY section, uri"'),
+                              ('roster', r'SELECT \'import\' AS kind, uri AS line.*?ORDER BY uri"')):
+            with self.subTest(query=name):
+                queries = {re.search(pattern, (ROOT / 'plugins' / harness / 'scripts' / f'session-start.{extension}')
+                                     .read_text(encoding='utf-8')).group(0) for harness, extension in SCRIPTS}
+                self.assertEqual(len(queries), 1)
+
+    def test_the_roster_asks_nothing_an_old_host_lacks(self):
+        # The roster is what answers when the listing does not, so it names no column a host may be missing,
+        # picks the address column by either name, and never narrows to one scheme.
+        script = (ROOT / 'plugins/repoql/scripts/session-start.sh').read_text(encoding='utf-8')
+        roster = re.search(r'roster_sql="(.*?)"\n', script).group(1)
+        self.assertNotIn('kind', roster.replace("'import' AS kind", ''))
+        self.assertNotIn('universal_concept', roster)
+        self.assertNotIn('github', roster)
+        self.assertIn("COLUMNS(c -> c IN ('uri', 'source_uri'))", roster)
+        self.assertNotIn('legacy', script.lower())
+
+    @unittest.skipUnless('ps1' in IMPLEMENTATIONS, 'PowerShell is not installed')
+    def test_powershell_error_records_keep_the_failure_reason(self):
+        # Windows PowerShell 5.1 turns redirected native stderr into error records. Emit those
+        # records directly so newer PowerShell also catches diagnostics lost to SilentlyContinue.
+        errors = {
+            'unreachable': 'No host is running for this repository, and --no-launch suppressed starting one.',
+            'silent': 'Query exceeded the 5000ms deadline. Narrow the scope, or raise --timeout-ms.',
+        }
+        for harness in HARNESSES:
+            for mode, message in errors.items():
+                with self.subTest(harness=harness, mode=mode), tempfile.TemporaryDirectory() as scratch:
+                    wrapper = Path(scratch) / 'error-records.ps1'
+                    wrapper.write_text('''param([string]$Hook)
+function rql {
+    $global:LASTEXITCODE = 1
+    Write-Error $env:IMPORT_TEST_ERROR
+}
+& $Hook
+''', encoding='ascii')
+                    result = run([*POWERSHELL_FILE, str(wrapper), argv('ps1', harness, 'session-start')[-1]],
+                                 {'cwd': scratch}, hook_env(Path(scratch), IMPORT_TEST_ERROR=message), scratch)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stderr, '')
+                    self.assert_listing(context_from(result, harness), mode)
 
 
 if __name__ == '__main__':

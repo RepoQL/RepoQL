@@ -111,10 +111,11 @@ _LISTING_SQL = (
     "counts ORDER BY section, uri"
 )
 
-_LEGACY_LISTING_SQL = (
-    "SELECT 'import' AS kind, uri AS line "
-    "FROM (SELECT COLUMNS(c -> c IN ('uri', 'source_uri')) AS uri FROM Filesystems) "
-    "WHERE uri LIKE 'github://%' ORDER BY uri"
+# Every mounted source, without kinds or counts. It names neither kind nor universal_concept, so a host
+# that rejects the listing, or is too busy to answer it in time, still answers this.
+_ROSTER_SQL = (
+    "SELECT 'import' AS kind, uri AS line FROM (SELECT scheme, COLUMNS(c -> c IN ('uri', 'source_uri')) AS uri FROM Filesystems)"
+    " WHERE scheme NOT IN ('file', 'help', 'concept', 'vocabulary', 'worktree') ORDER BY uri"
 )
 
 _PREAMBLE = """\
@@ -316,9 +317,13 @@ def _run_rql(
         return None
 
 
-def _query_mounts(rql: str, workspace: str) -> tuple[list[str], list[str], bool]:
-    """Query already-running host for mounted workspace repos and imports (never launches a host)."""
-    for sql in (_LISTING_SQL, _LEGACY_LISTING_SQL):
+def _query_mounts(rql: str, workspace: str) -> tuple[list[str], list[str], str]:
+    """Query the already-running host for workspace repos and imports (never launches a host).
+
+    The last value says how far the answer goes: ``counted`` for the full listing, ``roster`` when only
+    the bare list of sources answered, ``absent`` when rql found no host, ``silent`` when neither answered.
+    """
+    for sql, answer in ((_LISTING_SQL, "counted"), (_ROSTER_SQL, "roster")):
         proc = _run_rql(
             rql,
             ["query", sql, "--timeout-ms", "2000", "--no-launch"],
@@ -337,8 +342,11 @@ def _query_mounts(rql: str, workspace: str) -> tuple[list[str], list[str], bool]
                     workspace_repos.append(line)
                 elif kind == "import":
                     imports.append(line)
-            return workspace_repos, imports, True
-    return [], [], False
+            return workspace_repos, imports, answer
+        # rql says this only when its probe finds no host listening, so a busy host is never called absent.
+        if proc is not None and "No host is running" in (proc.stderr or ""):
+            return [], [], "absent"
+    return [], [], "silent"
 
 
 def _query_uplinks(rql: str, workspace: Optional[str]) -> str:
@@ -398,7 +406,7 @@ def _render_orientation(session_info: Mapping[str, Any]) -> str:
         )
     else:
         if workspace:
-            workspace_repos, imports, queried = _query_mounts(rql, workspace)
+            workspace_repos, imports, answer = _query_mounts(rql, workspace)
             if workspace_repos:
                 lines = "\n".join(workspace_repos[:20])
                 if len(workspace_repos) > 20:
@@ -411,11 +419,22 @@ def _render_orientation(session_info: Mapping[str, Any]) -> str:
                 lines = "\n".join(imports[:25])
                 if len(imports) > 25:
                     lines += f"\n…and {len(imports) - 25} more (SELECT uri FROM Filesystems)"
+                if answer == "roster":
+                    lines += (
+                        "\n(Kinds and concept and vocab word counts are missing: "
+                        "the RepoQL host did not answer the full listing.)"
+                    )
                 sections.append("## Imported Repositories\n" + lines)
-            elif not queried:
+            elif answer == "absent":
                 sections.append(
                     "## Imported Repositories\n"
                     "(not checked — host not running yet; starts automatically on the first RepoQL call)"
+                )
+            elif answer == "silent":
+                sections.append(
+                    "## Imported Repositories\n"
+                    "(not listed — the RepoQL host did not answer the listing. This orientation names no "
+                    "imports, though there may be some: query Filesystems for them.)"
                 )
 
         uplinks = _query_uplinks(rql, workspace)
