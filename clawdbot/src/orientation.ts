@@ -117,9 +117,13 @@ async function buildOrientation(host: RqlHostManager, config: RepoQlPluginConfig
 // for: the primary file:///, help, memory, and worktrees. A new kind of mount is listed by default, with its kind
 // in brackets. A host that predates Filesystems.kind rejects this and answers the GitHub-only listing instead.
 // The address column is uri from rql 1.7.20 and source_uri before it; COLUMNS picks whichever the host has.
+// The empty branch supplies a null column on hosts predating connector concepts.
 const MOUNTS_SQL =
-  "SELECT uri || CASE WHEN kind NOT IN ('workspace', 'import') THEN ' (' || kind || ')' ELSE '' END AS line " +
-  "FROM (SELECT kind, scheme, COLUMNS(c -> c IN ('uri', 'source_uri')) AS uri FROM Filesystems) " +
+  "SELECT uri || CASE WHEN kind NOT IN ('workspace', 'import') THEN ' (' || kind || ')' ELSE '' END " +
+  "|| CASE WHEN kind = 'connector' AND universal_concept IS NOT NULL AND row_number() OVER (PARTITION BY scheme, kind ORDER BY uri) = 1 " +
+  "THEN ' - ' || universal_concept ELSE '' END AS line " +
+  "FROM (SELECT kind, scheme, universal_concept, COLUMNS(c -> c IN ('uri', 'source_uri')) AS uri " +
+  "FROM (SELECT * FROM Filesystems UNION ALL BY NAME SELECT CAST(NULL AS VARCHAR) AS universal_concept WHERE FALSE) mounts) " +
   "WHERE scheme NOT IN ('file', 'help', 'concept', 'vocabulary', 'worktree') " +
   "AND coalesce(kind, '') NOT IN ('primary', 'worktree') ORDER BY uri";
 const LEGACY_MOUNTS_SQL =

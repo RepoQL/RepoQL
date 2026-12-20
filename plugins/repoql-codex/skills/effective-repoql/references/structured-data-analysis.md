@@ -15,7 +15,8 @@ Query the files directly. Native DuckDB readers can analyse accessible datasets 
 | Any text file, including one in an imported repository | `read_text('github://owner/repo/config.json')`, then `json_extract`, `parse(content)`, or string functions | Any repository URI or glob; see `help:///schema/functions/table/read-text.md` |
 | XLSX sheet | `xlsx('file:///data/sales.xlsx', sheet := 'Sales')` | Workspace URI; `sheet` defaults to the first worksheet |
 | Several XLSX workbooks | `xlsx_data(...)` per file, combined with `UNION ALL BY NAME` | One constant URI per call; list candidates with `xlsx_files('**/monthly/*')` |
-| Parquet files | `read_parquet('/absolute/path/*.parquet', union_by_name := true)` | OS path/glob; align differing schemas by column name |
+| Indexed Parquet | `parquet_data('file:///data/*.parquet')` | Workspace or connector URI or glob, with each row's `_source_file` |
+| Parquet files on disk | `read_parquet('/absolute/path/*.parquet', union_by_name := true)` | OS path/glob; align differing schemas by column name |
 | Small inline lookup in CSV/JSON/YAML | `parse(text)` | Text payload; CSV needs actual newlines |
 
 Substitute actual paths and sheets. Native reader paths are not RepoQL URIs; use absolute paths when CWD is uncertain. Host access constraints apply. Use `DESCRIBE SELECT` on a reader call to check the result columns available on this host.
