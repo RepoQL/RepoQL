@@ -73,6 +73,7 @@ An agent finds a file with `explore`, decides from its headline and structure wh
 - **Give every file `origin`**, the web address a person opens for the record, and the record's own `time`.
 - **State each fact once, on the record it describes, already worked out.** A person's name sits on the person, and each issue that shows it is written again when it changes.
 - **Name a linked record by its canonical address in its own system**, so another connector's import joins on the same string.
+- **Help a reader choose the source.** What question would make someone reach for it before they know its name? Put that cue in the [optional startup concept](representation.md#the-startup-concept), `help/<scheme>.concept.md`. Keep lessons about individual imports in `render`.
 - **Teach only what no record says.** Terms translate the readers' words, and concepts say how to read a set of files. Teach only what the person confirmed or the source states.
 
 [representation.md](representation.md) has objects, where each fact lives, files, facts, kinds, links, memory, views and functions in depth.
