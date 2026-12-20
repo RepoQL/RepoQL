@@ -8,8 +8,12 @@ export type Uplink =
   | { name: string; state: 'online'; sources: readonly Source[] }
   | { name: string; state: 'offline'; reason: string }
 
-/** What the display draws from. Every field but `slowTool` is a fact the host's stream sent. */
+/** Keep only the credential mode. No account identifiers or links live in the view. */
+export type Account = 'checking' | 'in' | 'key' | 'oidc' | 'instance' | 'out' | 'unknown'
 export type View = {
+  account: Account
+  failed: number
+  starting: boolean
   /** `unknown` until the monitor says anything. */
   connection: 'unknown' | 'waiting' | 'connected' | 'lost'
   /** The last host seen, kept across a lost connection so a restart can be told from a reconnect. */
@@ -22,8 +26,6 @@ export type View = {
   version: string | null
   /** How many files the host last said are indexed. It says so only while it works, so a host that was settled on arrival has not said. */
   files: number | null
-  /** The link that opens this host's dashboard, asked of `rql dashboard --url` once per host; null until it answers. */
-  dashboard: string | null
   /** The uplinks the signed-in account can reach, asked of `rql uplinks` once per host and again when the pane is opened; null until it answers. */
   uplinks: readonly Uplink[] | null
   /** The RepoQL tool whose call has been in flight long enough to explain. */
