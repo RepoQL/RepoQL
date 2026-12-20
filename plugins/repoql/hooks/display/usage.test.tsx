@@ -81,6 +81,52 @@ test('cache polls on activity, fetches pool details once, drops yesterday and re
   expect(meter.current(start+1000001)).toBe(null)
 })
 
+test('a failed details fetch keeps the last good snapshot', async () => {
+  const meter = new UsageMeter()
+  meter.identify('first')
+  const redraw=()=>{}
+  await meter.refresh(start,false,async () => result({...personal,today:null}),redraw)
+  const failures = [
+    async () => ({...result(personal),exitCode:1}),
+    async () => ({...result(personal),isStdoutTruncated:true}),
+    async () => { throw new Error('timed out') },
+  ]
+  for (const [index, fail] of failures.entries()) {
+    const now = start+(index+1)*60001
+    await meter.refresh(now,true,fail,redraw)
+    expect(meter.busy).toBe(false)
+    expect(usageLabel(meter.current(now)!)).toBe('Credits · 85% left')
+    expect(usageLines(meter.current(now)!,meter.busy).caption).toBe('Daily breakdown unavailable')
+  }
+})
+
+test('a routine poll keeps the breakdown for the same account and UTC day, and opening the pane refreshes it', async () => {
+  const meter = new UsageMeter()
+  meter.identify('first')
+  const redraw=()=>{}
+  const later = start+15*60_000
+  const at = (ms:number, extra:object) => async () => result({...personal,checkedAt:new Date(ms).toISOString(),...extra})
+  await meter.refresh(start,true,at(start,{}),redraw)
+  await meter.refresh(later,false,at(later,{today:null,bucket:{...bucket,balance:400}}),redraw)
+  expect(meter.current(later)?.bucket?.balance).toBe(400)
+  expect(meter.current(later)?.checkedAt).toBe(new Date(later).toISOString())
+  expect(meter.current(later)?.today?.total).toBe(21.25)
+
+  const fresh = {...today,total:30,bySku:{high:14,embed:16}}
+  await meter.refresh(later+1,true,at(later+1,{today:fresh}),redraw)
+  expect(meter.current(later+1)?.today?.total).toBe(30)
+
+  const tomorrow = start+86400000
+  await meter.refresh(tomorrow,false,at(tomorrow,{today:null}),redraw)
+  expect(meter.current(tomorrow)?.today).toBe(null)
+
+  await meter.refresh(tomorrow+1,true,at(tomorrow+1,{today:{...today,day:'2026-12-19'}}),redraw)
+  expect(meter.current(tomorrow+1)?.today?.total).toBe(21.25)
+  meter.identify('second')
+  await meter.refresh(tomorrow+2,false,at(tomorrow+2,{today:null}),redraw)
+  expect(meter.current(tomorrow+2)?.today).toBe(null)
+})
+
 for (const surface of ['terminal','desktop','vscode'] as const) {
   test(surface+' · account usage opens a breakdown and leaves the uplink and Dashboard actions in place', {timeoutMs:45000}, async ($,on)=>{
     on('clock.now', () => ({value:start}))

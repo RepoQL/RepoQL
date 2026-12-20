@@ -125,24 +125,30 @@ export class UsageMeter {
     const generation = this.generation
     if (this.busy) return
     const current = this.current(now)
-    const needDetails = details && !!current?.bucket && !current.today && now >= this.detailAfter
+    // Opening the pane asks for the breakdown again, at most once a minute, so a kept breakdown cannot go stale.
+    const needDetails = details && !!current?.bucket && now >= this.detailAfter
     if (now < this.until && !needDetails) return
     this.busy = true
     // A new UTC day must never borrow yesterday's spend, even for a single frame.
     this.until = Math.min(now + interval, (Math.floor(now / 86400000) + 1) * 86400000)
     if (details) this.detailAfter = now + 60_000
     if (details) invalidate()
+    let next: Usage | null = null
     try {
       const args = ['rql', 'account', 'usage', '--json']
       if (details) args.push('--breakdown')
       const result = await run(args)
-      if (generation !== this.generation) return
-      this.snapshot = result.exitCode === 0 && !result.isStdoutTruncated ? readUsage(result.stdout) : null
+      if (result.exitCode === 0 && !result.isStdoutTruncated) next = readUsage(result.stdout)
     } catch {
       // Older CLIs have no usage command. Do not surface diagnostics or account material.
-      if (generation === this.generation) this.snapshot = null
     } finally {
+      // A changed account or a logout moved the generation on, so what is kept here is this account's own.
       if (generation === this.generation) {
+        const last = this.snapshot
+        // A failed details fetch keeps the last good figures. A failed poll clears them.
+        if (next || !details) this.snapshot = next
+        // A poll carries no breakdown. Keep the one already read for the same UTC day.
+        if (next?.bucket && !next.today && last?.today?.day === next.checkedAt.slice(0, 10)) next.today = last.today
         this.busy = false
         invalidate()
       }
