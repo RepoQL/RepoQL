@@ -52,6 +52,18 @@ class InlinedSkills(unittest.TestCase):
                     with self.subTest(file=str(path.relative_to(ROOT)), target=target):
                         self.assertTrue(resolved.exists(), f'{target} resolves to nothing')
 
+    def test_no_link_leaves_the_skills_the_plugin_ships(self):
+        # A help page beside the skills is named by its help:/// address; a relative link to it reaches nothing here.
+        link = re.compile(r'\]\(((?:\.\./)+[^)#\s]+)')
+        for root in SKILL_ROOTS:
+            for path in markdown_under(root):
+                text = path.read_text(encoding='utf-8')
+                with self.subTest(file=str(path.relative_to(ROOT))):
+                    self.assertIsNone(re.search(r'^@help:///', text, re.M), 'a transclusion only RepoQL.Core resolves')
+                    for target in link.findall(text):
+                        resolved = (path.parent / target).resolve()
+                        self.assertIn(root.resolve(), resolved.parents, f'{target} leaves the plugin')
+
     def test_route_skills_reach_the_guides_they_name(self):
         for root in SKILL_ROOTS:
             for name, folder in ROUTES.items():

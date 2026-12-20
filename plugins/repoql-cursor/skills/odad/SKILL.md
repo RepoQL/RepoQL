@@ -15,7 +15,7 @@ Nothing is required by default. Decide what this piece of work needs settled and
 
 | Document | What it is for | Write it when | Guidance |
 |----------|----------------|---------------|----------|
-| Discovery | Understanding the problem, and the context it lives in, before deciding anything | The problem is assumed rather than proven, and being wrong would be expensive | `../research/**`, then `../effective-markdown/research/*.md` and `../effective-markdown/findings/*.md` |
+| Discovery | Understanding the problem, and the context it lives in, before deciding anything | The problem is assumed rather than proven, and being wrong would be expensive | `../research/SKILL.md` covers both research and findings |
 | North star | Starting from the outcomes the user of the work needs, instead of from a solution someone already has in mind | The work arrived as a solution rather than a need, or people could disagree about what "done well" means | `../effective-markdown/north-star/*.md` |
 | Flow | Showing how a process works end to end, so that failure cases come up while they are still diagrams rather than code | The behavior involves several stages or actors, and how it fails matters as much as how it succeeds | `../effective-markdown/flow/*.md` |
 | Design | Working out how the software will achieve the outcomes, at the highest level that still lets a reviewer judge it, and finding and containing the complexity before code | The architecture could be wrong in ways a code review wouldn't catch | `../effective-markdown/design/*.md` |
@@ -23,7 +23,7 @@ Nothing is required by default. Decide what this piece of work needs settled and
 
 Before writing any of these, read its guidance in full, together with the effective-markdown skill (`../effective-markdown/SKILL.md`). The rules in that skill apply to every document here.
 
-Discovery uses two document types. Several research documents each cover one source, such as telemetry, interviews, or the existing code, and report what it says without drawing conclusions. One findings document then pulls them together into a ranked list of the real problems. The north star is written against that list.
+The `research` skill produces the whole discovery. Each topic has one Markdown file reporting the evidence without judgment. For ODAD, the question the findings document answers is which problems matter most to the outcome we want and why. Rank them by the weight of the evidence, including any that limit the others. The north star is written against that list.
 
 ## Deciding what to write
 
@@ -48,7 +48,7 @@ A bug fix starts at the code. A change in behavior starts at the north star that
 
 odad is for building something. Other needs have their own document types:
 
-- To answer a question someone asked, write findings on their own.
+- To write up an established answer, findings can stand alone. To research a question, use `research` directly, even when the user supplies all the sources.
 - To record a hard-won rule, write a concept.
 - To describe something that already exists, write a gestalt. Never write a north star after the fact, because a north star only works if it comes before the thing it describes.
 - A decision that only a person can make, raised at any stage, goes in the owning project's `docs/open-questions.md`, under the discipline that can answer it. Create the file the first time you need it. Read `../effective-markdown/open-questions/*.md` in full before adding an entry.

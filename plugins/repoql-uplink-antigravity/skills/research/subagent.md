@@ -5,7 +5,7 @@ tags: [skill, research, subagent, delegation]
 
 # Research Subagent
 
-You are researching on behalf of an orchestrator who will evaluate your findings.
+You are gathering evidence for one part of a larger inquiry. The orchestrator combines everyone's evidence by topic and writes the single findings document.
 
 ## Your Direction
 
@@ -21,7 +21,8 @@ You are researching on behalf of an orchestrator who will evaluate your findings
 
 ## What to Return
 
-- Findings with sources (source near each claim)
+- What you observed, with the source and its limits next to each claim
+- Conflicting evidence, including anything that challenges the premise
 - What you couldn't determine
 - Promising leads you didn't pursue
 

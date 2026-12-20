@@ -1,75 +1,43 @@
 ---
-description: Structural template for research documents.
+description: A starting point for one neutral research topic and the evidence behind it.
 tags: [skill, effective-markdown, research, template]
 ---
 
-# Research Template
+# Research topic template
 
-Use this template as a guide, not a form. Research usually compares options, so structure it for comparison, and report without recommending. Keep the parts your research needs.
-
-> Use the `research` skill before writing. That skill covers how to do the research; this template covers how to present it.
-
----
+Use this once per topic. The [findings document](../findings/findings.md) interprets all the topics together. Choose headings that help a reader find and check the evidence they need.
 
 ```markdown
 ---
-description: Research for [the decision this informs], [the landscape surveyed]
+description: [What this topic covers and why someone would look it up]
 tags: [research, ...]
-verified: { "date": "[YYYY-MM-DD, the day the sources were read]" }
 ---
 
-# [Topic] Research
+# [Topic]
 
-Research for [the decision this informs, stated in the first paragraph].
+[Which question does this file cover? What population, period or constraints
+bound the observations?]
 
-## Context
+## [A part of the question a reader may want to check]
 
-[The decision, the scope, the constraints that bound what counts as relevant.]
+[What the sources establish. Keep the conditions, units and limitations
+with the observation. Attribute any judgments to the people who made them.]
 
-## [Option / Area A]
+> [Source and relevant passage](link) [What was measured, observed or said.]
 
-[Facts, capabilities, limitations, and what practitioners say. Use prose for nuance.]
+[Where the sources disagree, show what each covered.]
 
-> [Source](link): what it establishes
+## [Comparison, when the options share a measure]
 
-## [Option / Area B]
-
-[The same structure as A, so the comparison is fair.]
-
-> [Source](link): what it establishes
-
-## Comparison
-
-| Dimension | Option A | Option B |
-|-----------|----------|----------|
-| [Metric] | [Value] | [Value] |
+| Measure and conditions | Option A | Option B |
+|------------------------|----------|----------|
+| [Measure] | [Value and source] | [Value and source] |
 
 ## Gaps
 
-[What you couldn't find out, where to look next, and which claims are unverified.]
+[What remains unknown? What would let someone check it?]
 ```
 
----
+When the evidence includes code, add `verified.commit` for the revision you checked. For the web, add `verified.date` for the day you read it and keep publication dates by the sources. Use both when both apply.
 
-## Deciding What to Include
-
-| Element | Include when... |
-|---------|-----------------|
-| `verified` date | The research cites the web. Use the day its sources were read |
-| `verified` commit | The research cites the repository. Use the commit its code claims were read at, instead of or as well as the date |
-| Comparison table | Options share dimensions worth lining up |
-| Prose sections | Context, nuance, and what practitioners say matter |
-| Sources next to claims | Always. Never collect them at the end |
-| Summary tables | There are enough entries that a table to scan would help |
-| Gaps section | Always. Not finding evidence is a finding in itself |
-
----
-
-## Self-Check
-
-- Does the reader know what decision this informs within the first paragraph?
-- Does every claim have a source near it?
-- Did a recommendation creep in? ("clearly the best choice" is a verdict, not research)
-- Is what you couldn't find out stated plainly?
-- Are dates noted wherever it matters how current a source is?
-- Could a reader reach a different decision from the same evidence?
+Before handing the topic to another reader, try changing the priority that prompted the inquiry. Could they rely on every claim here? Move anything that depends on how you weigh the evidence into the findings and link back to the observation that supports it.

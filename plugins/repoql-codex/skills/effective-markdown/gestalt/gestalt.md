@@ -1,175 +1,68 @@
 ---
-description: Guide for writing gestalt documents that capture essential essence.
-tags: [skill, effective-markdown, gestalt]
+description: Teach how a system fits together, what limits it and where a change belongs. Test the explanation on a case the reader hasn't seen.
+tags: [skill, effective-markdown, gestalt, mental model, architecture, ownership]
 ---
 
-# Writing Gestalt Documents
+# Writing a gestalt
 
-Gestalt captures the essential essence of a thing. One page that re-hydrates understanding and enables good instincts in later work.
+You've just joined a team. It has a fine service catalog. You can find every owner and see which services call each other. Someone asks whether the team can offer immediate revocation of access without making reports unavailable during a sign-in outage. Where would you start?
 
-### Capsule: GestaltTest
+A gestalt gives a newcomer the understanding an experienced teammate draws on when an unfamiliar question comes up. It also gives someone returning to the work a way to recover that understanding.
 
-**Invariant**
-After reading, do you UNDERSTAND the space? Can you reason about it, not just navigate it?
+## What makes this system work the way it does?
 
-**Example**
-Read 50 service gestalts → understand the architecture. Know what each does, how they relate, what owns what.
-//BOUNDARY: Not orientation (reference). Not how-to (process). Comprehension.
+Read the [Identity example](exemplar.md). Imagine another system with exactly the same screens. In that one, Reports asks Identity to check permission every time someone opens a report. While everything is running and permissions stay the same, Mira sees the same report in both systems.
 
-**Depth**
-- Can explain it to someone else
-- Can predict behavior in new situations
-- Know where new things would fit
-- Have the "aha!" that makes everything click
-
----
-
-## What Gestalt Does
-
-**Re-hydrates knowledge.** You knew this once, or you're learning it fresh. The gestalt gives you the essential essence in minutes, not hours.
-
-**Enables good instincts.** After reading, you can make reasonable decisions about where things belong, what's affected by changes, how to approach problems.
-
-**Scales across systems.** 1 page per service × 50 services = understand the architecture. Know what the system does, how, and what component is responsible for each part.
-
-**Closely related to concepts.** Capsules capture crystallized wisdom. Gestalts capture crystallized understanding of a specific thing.
-
----
-
-## The Essential Essence
+When would she notice which system she's using?
 
 ### Capsule: EssentialEssence
 
 **Invariant**
-Gestalt captures what makes this thing THIS thing, not everything about it.
+Explain the relationships that account for several things a reader might otherwise have to remember separately.
+
+**Why**
+Two systems with the same parts can make very different promises. A reader who knows who makes a decision and what they know at the time can work out which promises are possible.
 
 **Example**
-Identity service: "JWT authority for the platform. Event-sourced. Identity merging is irreversible. Everything depends on it."
-//BOUNDARY: If you had to compress understanding to one paragraph, what survives?
+Reports checks a copy of Mira's permissions that Identity signed earlier. That explains both why she can keep reading during an outage and why a change to her permissions can take time to reach her.
+//BOUNDARY: A signed token alone tells you neither answer. Another service could check for revocation on every use.
 
 **Depth**
-- What it IS, not what it does in detail
-- The constraints that shape everything
-- The relationships that matter
-- The gotchas that burn people
 
-Not comprehensive. Sufficient for reasoning.
+- Ask someone who knows the system what they would check first, and why. An experienced person's first question can reveal a distinction they take for granted.
+- Try changing the design in your head. Which constraint would you have to relax to get a different result?
+- Look for a fact that explains both an advantage and the price paid for it. Check both against the real system before writing.
 
----
+## Which part of the picture is hard to see?
 
-## Structure
+Follow one request when the important thing is **when** something happens. Trace what crosses each boundary. Who can act independently from then on? Where would a failure become visible? In the example, keep following Mira after sign-in. Stopping as soon as she receives a token would hide the decision that Reports makes later.
 
-A gestalt answers these questions, roughly in this order:
+Sometimes the difficulty is **what counts as the same thing**. Mira belongs to two organisations. Which facts about her can differ between them? Try holding the person fixed and changing the organisation. A table of what belongs to each can explain more than a sequence of calls.
 
-1. **What is this?** — One paragraph. The essential essence.
-2. **What does it do?** — Core capabilities, not feature list.
-3. **How does it fit?** — Dependencies, dependents, position in the system.
-4. **What concepts matter?** — 2-4 key ideas that unlock understanding.
-5. **What are the constraints?** — What shapes decisions about this thing.
-6. **Where to go deeper?** — Pointers to reference, design docs, code.
+If a past decision shaped the system, show what made the alternative attractive, what it would have cost and what still depends on that choice. Link to the evidence that settled it. A present-day consequence alone can't tell you why someone chose the design.
 
-```markdown
----
-description: Gestalt of [thing] — [what it is, in one clause]
-tags: [gestalt, ...]
-verified: { "commit": "[the commit the essence was checked against]" }
----
+## How does the whole emerge from the parts?
 
-# [Thing] Gestalt
+Imagine starting with a folder of fifty accurate service descriptions. Where would someone learn that losing one service stops new sign-ins while reports keep opening? If the answer lives between pages, write the page that connects them.
 
-[One paragraph: what this is and why it exists]
+Choose a case that crosses those boundaries. At each crossing, let the reader see how the next part contributes to the result. Link out where a reader would ask for the proof, the full set of dependencies or the design decision. A [reference](../reference/reference.md) can answer which other services use Identity. Check how they use it before extending the same prediction to them.
 
-## What It Does
+A single case can also give the wrong impression. If one part of the system operates on a different principle, give that part a case of its own and show where the two meet.
 
-[Core capabilities — what problems it solves, not how]
+## Capsule: GestaltTest
 
-## How It Fits
+**Invariant**
+A reader can use the explanation to reason about a change you left out.
 
-[Dependencies, dependents, position in larger system]
-[Diagram if relationships are complex]
+**Why**
+A reader can repeat the description of every part without understanding how they work together.
 
-## Key Concepts
+**Example**
+After reading the Identity example, consider a proposal to change only the permissions database so that removing access takes effect at once. How would Reports learn of the change on Mira's next request?
+//BOUNDARY: Where the page leaves a fact open, a good answer identifies what to find out and how the answer depends on it.
 
-### [Concept 1]
-[2-3 sentences that unlock understanding]
+**Depth**
 
-### [Concept 2]
-[2-3 sentences]
-
-## Constraints
-
-[What shapes decisions — technical, business, historical]
-
-## Deeper
-
-- [Design doc](link) — architectural decisions
-- [Reference](link) — lookup details
-- [Code](link) — implementation
-```
-
----
-
-## What Gestalt Is NOT
-
-| Gestalt | Not Gestalt |
-|---------|-------------|
-| Essential essence | Comprehensive coverage |
-| Understanding | Navigation |
-| 2-4 key concepts | Feature list |
-| Why it's this way | How to use it |
-| One page | Long-form documentation |
-| Re-hydrates knowledge | Teaches from scratch |
-
-**Reference** helps you find things when you know what you need.
-**Gestalt** helps you understand before you know what questions to ask.
-
----
-
-## Worth Asking
-
-Before writing:
-- What makes this thing THIS thing?
-- If I had one paragraph, what survives?
-- What 2-4 concepts unlock understanding?
-- What constraints shape everything?
-- What burns people who don't know?
-
-After drafting:
-- Could someone explain this to a colleague after reading?
-- Could they predict behavior in new situations?
-- Is it one page? If not, what can be cut or linked?
-- Does it enable good instincts, or just provide facts?
-
----
-
-## Progressive Disclosure
-
-Gestalt is the entry point. It provides understanding, then points elsewhere:
-
-```
-Gestalt (understand)
-    → Reference (lookup details)
-    → Design (architectural decisions)
-    → Code (implementation)
-```
-
-Don't duplicate what lives elsewhere. Point to it.
-
----
-
-## Checklist
-
-- [ ] Essential essence in first paragraph
-- [ ] One page or less
-- [ ] 2-4 key concepts, not feature list
-- [ ] Relationships and position clear
-- [ ] Constraints that shape decisions
-- [ ] Pointers to depth, not duplication
-- [ ] Reader could explain it to someone else
-- [ ] Reader could predict behavior in new situations
-
----
-
-## Exemplar
-
-See `exemplar.md` — Identity service gestalt.
+- Ask where a new responsibility would belong, what else would be affected and what could stay as it is.
+- Try a question from a different part of the system. Can the reader recognise where the comparison stops working?
+- If a reader gives a plausible wrong answer, ask what they pictured happening. Repair the connection they missed, then try a different question.

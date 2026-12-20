@@ -1,73 +1,39 @@
 ---
-description: Structural template for high-agency process documents.
+description: Recover a judgment call from experience and turn it into a question a new reader can use.
 tags: [skill, effective-markdown, high-agency-process, template]
 ---
 
-# High-Agency Process Template
+# Drafting a judgment call
 
-This template is a compass, not a form. A high-agency document that ships as a fill-in skeleton has already become low-agency. The skeleton below is the lightest possible scaffold—each section is a question, not a blank.
+Think of a time when someone made a choice you wouldn't have made. Can you describe their situation so well that a reader would be tempted to make the same choice?
 
----
+Go back to the moment before the outcome was known. Which facts were available then? What did you learn later? Decide where the reader should have a chance to make up their own mind.
+
+## Find the question
+
+Try telling the story again with one fact changed. What is the smallest change that would make the original choice a good one? If it was already good, what would make you reconsider?
+
+Now borrow a case with different names, people and tools. What would you ask in both cases? Try the question on someone who knows the second situation better than you do. What did they go and look at?
+
+## One possible shape
 
 ```markdown
 ---
-description: [The decision this guides the reader through, in one sentence]
+description: "How to decide whether …"
 tags: [process, ...]
 ---
 
-# [What the reader is deciding]
+# [The choice the reader faces]
 
-## Where You Are
+[What are they trying to achieve? What must hold whichever way they decide?]
 
-[Two or three lines of situation. Enough context to think; no more.]
+[Put the reader in the situation. Give them the facts they need to form a view.]
 
-## Core Objective
+[What would they expect to happen?]
 
-[The single thing success optimizes for. One line.]
+[If someone tried it, what actually happened? What might explain the difference?]
 
-## Worth Exploring
-
-- [A question that forces simulation, not a nod]
-- [A question whose answer would differ for a startup, a farm, and a corner store]
-- [A question about cost, reversibility, or what happens at the edges]
-
-## The Lens: [Name]
-
-[The one way of thinking this document conveys. Quotable. A table or diagram if the lens has structure.]
-
-## Boundaries
-
-- [The few things that are never acceptable—where judgment does not apply]
-
-## Success Looks Like
-
-- [What the reader can do or explain afterward—not a deliverable, a changed mind]
-
-## Final Thought
-
-[One line that compresses the insight. The sentence they would quote.]
+[What would settle the question in the reader's own circumstances?]
 ```
 
----
-
-## Deciding What to Include
-
-| Element | Include when... |
-|---------|-----------------|
-| Where You Are | The reader needs grounding before judging |
-| Worth Exploring | Always—the questions are the document |
-| The Lens | A single way of seeing reframes the whole problem |
-| Lens diagram | Humans would catch the pattern visually |
-| Boundaries | Some choices are off-limits regardless of judgment |
-| Final Thought | Always—the quotable line is the part that travels |
-
----
-
-## Self-Check
-
-- Are you asking, or explaining? Could someone nod along without thinking?
-- Is there space left for the reader, or have you filled it?
-- Would two thoughtful readers produce different, valid outputs from this?
-- Does the lens fit on one screen and survive being quoted?
-- Does it transfer to a context you didn't have in mind when writing?
-- If the outputs would all look alike, did you write a low-agency process in disguise?
+Some decisions need the whole story. Others need a question that brings the reader's own experience to mind. Try reading the draft without the story. What could a newcomer still work out? What would only an old hand see?

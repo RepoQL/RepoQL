@@ -1,218 +1,142 @@
 ---
-description: Detailed reference for writing patterns optimized for human readers.
-tags: [skill, effective-markdown, audiences, human, voice, readability]
+description: Decide what to give away at the start, how to teach through an example and how to help people who jump straight to one section.
+tags: [skill, effective-markdown, audiences, human, voice, readability, teaching]
 ---
 
-# Writing for Humans
+# Writing for people
 
-People don't read like slow agents. They decide in seconds whether a document is worth their time, they scan before they read, and they stop as soon as they have what they came for. Write for that reader.
+A colleague on call asks, “Can I restart Identity while people are working?” A new teammate asks the same question in a design session. How would you begin each conversation?
 
-Diagrams are one of the best ways to show a person how things relate. Read `../../mermaid-diagrams/SKILL.md` before you write for a human audience.
-
-## Capsule: AttentionEconomy
-
-**Invariant**
-A person's attention is limited, so every element on the page has to be worth reading.
-
-**Example**
-A reader opens a wall of text, decides it isn't worth the effort, and closes it. The same content with clear headings and short paragraphs gets read.
-//BOUNDARY: Cutting too much loses the context that makes the rest trustworthy. Aim for short, not bare.
-
-**Depth**
-- Readers decide whether to invest within the first few seconds
-- The opening decides whether the rest gets read
-- Your document competes with everything else asking for their time
-
-## Capsule: PlainVoice
-
-**Invariant**
-Write so that a person understands each sentence the first time they read it.
-
-**Example**
-Styled: "The record interprets failure; it never gates success."
-Plain: "The record explains why something failed. It never decides whether something succeeded."
-//BOUNDARY: Plain is not padded. Keep sentences short; just make each one say its thing directly.
-
-**Depth**
-- The effective-markdown skill's Voice section is the full rule; this capsule is the human-reader reason for it
-- Readers skim. A sentence that needs decoding gets skipped, and whatever it carried is lost
-- Real names beat invented ones. A reader who has to learn your private vocabulary before they can follow you will usually give up instead
-- Warmth comes from specifics and from talking to the reader directly. Flourishes don't create it
-
-## Capsule: Claudeisms
-
-**Invariant**
-Some patterns have become signs of unreviewed AI writing, and readers stop trusting a document when they spot them.
-
-**Example**
-A reader sees "It's not just X — it's Y!" and stops reading closely. The writing may be fine, but the pattern tells them the sender probably didn't read it either.
-//BOUNDARY: The point is not to hide that an AI wrote it. The point is to write something that deserves the reader's attention.
-
-**Depth**
-Patterns to avoid:
-- "It's not just X, it's Y" and other reframes
-- Personified abstractions, such as "the detail makes the number slow" or "the design owes the reviewer"
-- Invented labels for ordinary ideas, such as "the delta register" or "the room", used as if the reader already knows them
-- Colon reveals, such as "The answer: simplicity."
-- Lists of three by reflex, such as "fast, simple, and durable"
-- Italic closing lines that sum up a section as a slogan
-- A dash in every sentence
-- "Key insight:" or "Critical:" labels that tell readers what to find important
-- "Let's now turn to…" and other empty transitions
-- "It's worth noting that…" and other openers that delay the point
-
-None of these is wrong in itself. Readers have learned that they often mean nobody reviewed the text. When they see them, they feel their attention is being wasted.
+The first colleague needs to know who could lose access before they act. Give the answer and the conditions it depends on straight away. With the new teammate you might trace one person's request and ask when that person would first notice the restart. They need to be able to reason through the next outage, too.
 
 ## Capsule: MotivationFirst
 
 **Invariant**
-People need to know why they should care before they will spend attention on the details.
+Start where the reader can see why the answer matters to them.
+
+**Why**
+The reader's purpose decides what they need first. Someone weighing a decision needs to see the choice. Someone following a procedure needs to see whether it's safe to start.
 
 **Example**
-Weak opening: a technical specification of the authentication flow.
-Strong opening: how this stops users getting locked out, followed by the technical details.
-//BOUNDARY: This is honest framing of why it matters to them, not a sales pitch.
+For a finding, lead with what you found. For a lesson in judgment, you might lead with the same puzzle that made you investigate.
+//BOUNDARY: Keep urgent actions and the warnings that govern them in plain sight. A teaching exercise can wait.
 
 **Depth**
-- What problem does this solve for the reader?
-- What happens if they ignore it?
-- Why does it matter now?
+
+- For a mixed audience, give the operational answer up front. Follow it with a case the answer alone won't solve.
+- When the reader needs to practise a choice, let them make a prediction while more than one outcome still feels plausible. Give them enough evidence to make an informed attempt.
 
 ## Capsule: ScanningBehavior
 
 **Invariant**
-People scan before they read, so structure the document for readers who jump around.
+Help someone who jumps straight to a section tell whether the advice applies.
+
+**Why**
+A reader following a link into the middle of a page misses any qualification you left in the introduction.
 
 **Example**
-A reader scrolls, reads the headings, finds the section they need, reads it, and leaves. They never see what lies between the headings.
-//BOUNDARY: Scanning is how most people read documents. Design for it rather than against it.
+“Which requests still work when Identity is down?” takes the on-call reader to the relevant section. “Existing sessions keep working” would offer false reassurance to someone whose token is about to expire.
+//BOUNDARY: If a step is unsafe on its own, put the prerequisite next to it and link back to the starting point.
 
 **Depth**
-- Headings are for navigation, so make each one say what its section contains
-- The first sentence of each section carries more weight than the rest
-- Bold the key terms a scanning eye should catch
-- Give longer documents a table of contents
+
+- Read only the headings. Can a reader tell where two similar cases part company?
+- Put the deciding condition beside the action. Use emphasis where a missed word would change what a person does.
+- On a long page, give people a way to return to the passage they'll use again.
 
 ## Capsule: CognitiveLoad
 
 **Invariant**
-People can hold only a handful of new items in mind at once; give them more and they stop taking any of it in.
+Let a reader use one new distinction before asking them to keep track of another.
+
+**Why**
+An expert already knows which details belong together. A newcomer reading a glossary of related terms has to discover those relationships while learning the names.
 
 **Example**
-A list of fifteen considerations shown all at once. The reader remembers about three, feels overwhelmed, and gives up.
-//BOUNDARY: Grouping helps, but only so far. Decide what matters most and cut the rest.
+Mira can sign in once and still have different permissions in Harbour and Hill. That gives the reader a reason to distinguish her identity from her membership. Now a token for just one organisation makes sense.
+//BOUNDARY: If the reader is looking up a term they already know, a glossary with links to worked cases can be exactly right.
 
 **Depth**
-- Group related items, three to five per group
-- Explain a term before you use it
-- One new idea per paragraph
-- White space gives the reader room to think
 
-## Capsule: TrustSignals
-
-**Invariant**
-People want signs that information is reliable before they accept it, even if they never check.
-
-**Example**
-A document with linked sources feels trustworthy. Readers rarely click the links, but they notice whether the links are there.
-//BOUNDARY: If the signals are missing, readers doubt the whole document.
-
-**Depth**
-- Links to sources, even ones readers won't click
-- Honest statements of what the document doesn't know
-- Careful presentation: no typos, broken tables, or dead links
-- Consistency with what the reader already knows, or an explanation where it differs
+- Follow the same person or object while the explanation builds. It gives the reader something familiar to return to.
+- Introduce a term where it helps explain something the reader has just seen. Use the name they will see on screen or in code.
+- When comparing alternatives, put the corresponding facts alongside each other so a reader can see what changed.
 
 ## Capsule: VisualProcessing
 
 **Invariant**
-People take in structure faster from a table or diagram than from the same content written as prose.
+Choose the form that makes the important relationship easiest to see.
+
+**Why**
+A sequence of events can hide who owns each decision. A diagram of ownership can hide the moment a decision becomes irreversible.
 
 **Example**
-A comparison written as prose takes 200 words and two minutes to absorb. The same comparison as a table takes ten seconds.
-//BOUNDARY: Diagrams take effort to make and to read. Use one when the structure is genuinely hard to describe in a sentence.
+To show which facts about Mira can vary by organisation, put the organisations side by side in a table. To show who must be available during sign-in, trace the calls. To show why the team changed its mind, put the reader at the moment the surprising evidence arrived.
+//BOUNDARY: A diagram earns its place when it answers a question the prose leaves hard to picture.
 
 **Depth**
-- Diagrams for relationships and flows
-- Tables for comparisons and attributes
-- Bold and bullets for emphasis
-- White space to separate ideas
 
-## Capsule: EmojiAsAnchors
+- Name the question before drawing. Follow the [diagram guidance](../../mermaid-diagrams/SKILL.md) for a human audience.
+- Try reading the picture without the paragraph. What would someone infer from each arrow?
+- If a symbol or colour carries meaning, name it in text as well.
+
+## Capsule: PlainVoice
 
 **Invariant**
-Emoji can help readers scan and remember, but only when used sparingly.
+Let the reader see who did what and what happened as a result.
+
+**Why**
+A familiar term can hide two meanings. A polished sentence can hide the missing connection just as easily.
 
 **Example**
-An evidence list marked with emoji (📄 Code, 📚 Docs, 🧠 Synthesis) is easy to scan and remember. The same document with an emoji on every line of fifty is just noise.
-//BOUNDARY: One emoji per category, not one per sentence. Lists and hierarchies benefit most.
+“The update is eventually consistent.” Which person will see the old value? “Even after the administrator removes her permission, Mira can keep reading until her token expires. Reports checks the permissions in that token each time she opens a report.”
+//BOUNDARY: Keep an exact term when it helps the reader recognise the concept elsewhere. Explain what it means here.
 
 **Depth**
-- Useful as category markers, status indicators, and hierarchy levels
-- Not useful as decoration or emphasis, or on every bullet
-- For agent readers, emoji cost tokens without adding meaning; use them sparingly in documents agents read
-- Test: remove the emoji. If no meaning is lost, it wasn't doing anything
 
-## Capsule: ReinforcementLearning
+- Use the names a colleague would use at a whiteboard. Read the sentence aloud. Where would you stop to draw, give an example or say it another way?
+- If the draft announces a key insight, try showing the observation that made you believe it. A reader can disagree with a particular inference and still use the observation.
+- If you close with a memorable line, ask what someone who remembers only that line would do next.
+
+## Capsule: Claudeisms
 
 **Invariant**
-People remember key ideas better when they meet them more than once, in different forms.
+Replace stock turns of phrase with the observation or explanation the reader needs.
+
+**Why**
+A polished sentence can sound conclusive even when it leaves the reader to supply the reason. A reader who recognises the formula may also wonder whether anyone checked the claim.
 
 **Example**
-An idea is introduced in the summary, explained in the body, shown in an example, and recalled at the end. Readers retain it.
-//BOUNDARY: Show the same idea from a different angle each time. Repeating the same words is just redundancy.
+“The real game changer is resilience.” What happened when a service went down? “When Identity went offline, Mira could still open Harbour reports. She couldn't switch organisations because that required a new token.”
+//BOUNDARY: Changing the rhythm of a sentence won't fix an unsupported claim. Check the evidence first.
 
 **Depth**
-- A summary at the top says what the reader will learn
-- The body explains it, with examples
-- A short recap at the end says what to remember
-- Unlike agents, people benefit from this kind of repetition
 
-## Capsule: ThreeSegments
+- Look for grand contrasts between two things the reader could easily believe at once. What relationship were you trying to explain?
+- If every paragraph opens by announcing what matters, try beginning at the first specific observation.
+- If a paragraph ends with a slogan, ask whether it hides a consequence, exception or decision. Write that down.
+
+## Capsule: TrustSignals
 
 **Invariant**
-The first screen must tell the reader why to care and what the point is; the rest adds depth for those who continue.
+Put readers in a position to check the claim that matters to their decision.
+
+**Why**
+When a claim conflicts with a reader's experience, the difference can reveal a condition that matters to both of you.
 
 **Example**
-A hundred readers start. Fifty finish the first section, twenty-five reach the middle, and ten reach the end. A document can be long, but the first screen has to work on its own.
-//BOUNDARY: Length is fine. Burying the point is not.
+A colleague says she lost access immediately. Was she still using the original token? A trace of which token Reports checked would distinguish a new sign-in from a change to how Reports validates existing tokens.
+//BOUNDARY: If you don't have that evidence, leave the alternatives open.
 
 **Depth**
 
-**Beginning (one screen)**
-- Gets attention and conveys the core idea
-- A reader who stops here still has the point
-- Says why to care, what this is, and the most important thing to know
-- Is the whole idea in short form, not a teaser
+- Put the relevant observation next to the claim and link to the source for people who need the detail.
+- When a familiar rule fails, show why applying it once made sense. The reader who still believes it has a reason to reconsider.
 
-**Middle (depth)**
-- For readers who want more
-- Supporting detail, examples, nuance, and edge cases
-- Structured for scanning, because readers jump to what they need
-- Each section makes sense on its own
+## When is another example worth it?
 
-**End (credibility)**
-- For readers who need to check before they trust
-- Shows how the conclusions were reached
-- Explains the judgments and the evidence behind them
+Suppose a reader has just understood why removing access can leave someone able to read a report. Ask why *giving* someone access might leave them unable to read it. They can now use the same explanation in the other direction.
 
-## Practical guidance
+Try a case where that explanation would fail, too. A service that asks for permission on every request can behave differently. Which evidence would tell the reader what kind of service they're looking at?
 
-| Element | For human readers |
-|---------|-------------------|
-| Paragraphs | Three to five sentences at most |
-| Headings | Every two to four paragraphs |
-| Lists | Five to seven items at most |
-| Sentences | Mostly short, with some variety; one idea each |
-| Examples | Concrete, familiar, and early |
-| Diagrams | When more than three things relate to each other |
-
-## Checklist
-
-- [ ] The first paragraph says why the reader should care
-- [ ] Scannable: descriptive headings, bold key terms, short paragraphs
-- [ ] Every sentence makes sense on first reading
-- [ ] No Claudeisms from the list above
-- [ ] Information is grouped and prioritized
-- [ ] Sources are linked and limitations stated
-- [ ] Key ideas appear more than once, in different forms
+If a reader gets stuck, ask them to talk through what they expected to happen. You may need a different example, a missing fact or enough of the original story for them to see why the fact matters.

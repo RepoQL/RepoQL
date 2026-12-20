@@ -25,7 +25,7 @@ Installing a connector is a grant. It says which hosts the connector may send an
 4. **Say what to look at.** Each host, and whether it is a wildcard or a local host. Each secret. Each folder. A request that is wider than the readme explains is a reason to stop and ask the author.
 5. **Hand over the secret.** Give them `rql connector secret set <scheme> <NAME>`, which reads the value with the input hidden. A connector installed with `--partitioned` keeps a value for each account, so the command also takes `--for <uri>`. Tell them to create a credential that can only read: the grant cannot hold a connector to reading, so the credential must.
 6. **Import.** `rql import <uri>`, with the URI in the form `rql import schemes` shows. The command returns at once and the import's first pass follows. Files appear as each render publishes them.
-7. **Check it arrived.** `rql import list` shows each import's state, what its pipeline is doing, and the command that ends a wait. When the import is `current` and its pipeline settled, read the connector's own pages at `help:///connectors/installed/<scheme>/` for how its import is laid out, then ask it one real question through `explore`.
+7. **Check it arrived.** `rql import list` shows each import's state, what its pipeline is doing, and the command that ends a wait. If it stalls, query the host's automatic `watch.connector_open` view using `help:///connectors/telemetry.md`. Once published, check indexing and semantic readiness with `rql host status "tracker://acme/**"` using the actual import root. Read `help:///connectors/installed/<scheme>/`, ask a real question through `explore` and follow the result with `read` to verify the source citation.
 
 ## Later
 
