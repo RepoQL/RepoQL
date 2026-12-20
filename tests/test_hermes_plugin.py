@@ -425,6 +425,14 @@ class HermesPluginBehaviorTests(unittest.TestCase):
                     )
                 )
 
+    def test_the_startup_listing_is_the_query_the_other_harnesses_send(self):
+        # The plugin carries its own copy of the session-start listing. Hold it to the shell hook's, so a
+        # change to one is a change to both.
+        hook = (ROOT / "plugins" / "repoql" / "scripts" / "session-start.sh").read_text(encoding="utf-8")
+        plugin = _load_plugin_module()
+        self.assertEqual(plugin._LISTING_SQL, re.search(r'listing_sql="(WITH repos AS.*?ORDER BY section, uri)"', hook).group(1))
+        self.assertEqual(plugin._LEGACY_LISTING_SQL, re.search(r'legacy_sql="(.*?)"\n', hook).group(1))
+
     def test_repoql_command_runs_host_status_and_uplinks(self):
         def fake_run(cmd, **_kwargs):
             return subprocess.CompletedProcess(cmd, 0, f"ran {' '.join(cmd[1:])}\n", "")
