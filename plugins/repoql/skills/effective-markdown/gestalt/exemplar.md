@@ -1,125 +1,36 @@
 ---
-description: Gestalt of the Identity Service — the platform's JWT issuer and permission resolver.
-tags: [gestalt, identity, authentication]
+description: How a fictional Identity service issues tokens, why reports still open during a sign-in outage and when permission changes take effect.
+tags: [gestalt, identity, sign-in, token validation, reports, membership, revocation]
 ---
 
-# Identity Service — Gestalt
+# How Identity and Reports share an access decision
 
-**What it is**: The JWT token issuer and permission resolver for the entire platform.
+Identity gives Mira's browser a signed copy of her permissions for one organisation. Reports uses that copy to decide whether she can open a report. Reports can make its decision long after Identity made its own.
 
-**Why it exists**: Centralized authentication eliminates duplicate login systems across 40+ services. Event-driven permissions enable real-time access control.
+## Whose permissions go into the token?
 
-**Where it fits**: Foundation layer that every other service depends on for authentication and authorization.
+Mira works with two organisations. She can read reports for Harbour and enter expenses for Hill. She signs in once through her company's identity provider and chooses Harbour.
 
----
+| Question | Who answers it? | What does that tell us about Mira? |
+|---|---|---|
+| Who signed in? | Her company's identity provider checks her credentials. | It's Mira whichever organisation she chooses. |
+| What can she do here? | Identity looks up her membership of the chosen organisation. | Her Harbour membership lets her read reports there. |
+| Can she open this report? | Reports checks the token against the report she requested. | A Harbour token can only open Harbour reports. |
 
-## What It Does
+Identity signs a token containing Mira's identity, Harbour's identifier and her Harbour permissions. It expires in an hour. To work in Hill, Mira needs a token for Hill. Giving her a second membership doesn't give her a second identity.
 
-Issues JWTs after external IdP authentication, injects platform context (tenant, roles, permissions), and resolves permission packages for downstream services. Services validate tokens locally — no per-request call to Identity.
+## Which requests still work when Identity is down?
 
----
+Ten minutes later Identity goes offline. Mira opens a Harbour report she hasn't seen before. Her browser sends the token. Reports already has the public key to verify its signature. It checks the expiry, matches the organisation and finds the permission to read. The report opens.
 
-## How It Fits
+Mira tries to switch to Hill. Her company's identity provider still knows who she is, but Identity can't issue a Hill token. Back in Harbour she opens another report without difficulty.
 
-```
-External IdPs (Auth0, Okta)
-        ↓ credentials verified
-Identity Service
-        ↓ JWT with platform context
-All 40+ Domain Services
-        ↓ validate locally
-Protected Resources
-```
+When the Harbour token expires, Reports will reject it. If Identity is still down, Mira can't get a replacement. Two colleagues who signed in at different times can lose access at different times during the same outage.
 
-### Capsule: FoundationLayer
+## When do permission changes take effect?
 
-**Invariant**
-Identity is one of three foundation services everything else depends on.
+Imagine Identity stays online and an administrator removes Mira's Harbour reading permission ten minutes after sign-in. Which of the checks in Reports will now fail?
 
-**Example**
-Identity down = platform-wide outage. No new JWTs. Existing tokens valid ~1 hour.
-//BOUNDARY: Foundation services (Identity, Tenant, Billing) are single points of failure.
+All of them still pass for the original token. The signature tells Reports what Identity issued. Reports has no channel for learning what changed afterwards. A newly issued Harbour token will reflect the removal, but for the remaining fifty minutes Mira can still use the original one.
 
-**Depth**
-- Auth0 down = end users can't login (staff unaffected)
-- Okta down = staff can't login (end users unaffected)
-- Identity down = nobody gets new tokens
-
----
-
-## Key Concepts
-
-### Authentication Pattern
-
-External IdP (Auth0/Okta) verifies credentials, MFA, account recovery. Identity Service adds platform-specific context (tenant, roles, permissions). JWT issued by Identity, consistent format regardless of auth method.
-
-Services validate tokens locally — no runtime call to Identity per request.
-
-### The Vocabulary Problem
-
-### Capsule: EntityConfusion
-
-**Invariant**
-"User", "Account", "Identity", and "Profile" mean different things but get conflated.
-
-**Example**
-Same human: Identity (auth), Account (billing), Profile (display name), User (legacy tables).
-//BOUNDARY: One human = ONE Identity, MANY tenant memberships.
-
-**Depth**
-- Login, JWT, passwords → "Identity"
-- Plan, billing, subscription → "Account"
-- Name, avatar, preferences → "Profile"
-- Legacy code still says "User" for all three
-
-### Account Merging
-
-**IRREVERSIBLE.** Once two identities merge, original identity keys are gone. Event history preserved but cannot "unmerge" without manual data surgery.
-
----
-
-## Constraints
-
-- **Event-sourced**: All state changes are events. No rollback.
-- **Permission package lag**: Identity deploys new permissions; services consume via package asynchronously.
-- **Multi-region required**: DR replication must be active.
-- **JWT is the only auth mechanism**: No service-to-service calls without valid token.
-
----
-
-## What It Does NOT Do
-
-- Store profile/display data (Profile Service)
-- Store tenant structure (Tenant Service)
-- Process payments (Billing domain)
-- Verify passwords/MFA directly (delegated to Auth0/Okta)
-
----
-
-## Deeper
-
-- [Domain Model](domain-model.md) — Identity entity, account types
-- [Architecture](architecture.md) — Event sourcing, CQRS, storage
-- [Authentication System](authentication-system.md) — OAuth, tokens, MFA
-- [Account Merging](account-merging.md) — Merge process, constraints
-
----
-
-## Why This Works as Gestalt
-
-**Essential essence in first paragraph**: JWT authority, centralized auth, foundation layer.
-
-**Key concepts unlock understanding**:
-- Authentication pattern (IdP → Identity → JWT → Services)
-- The Vocabulary Problem (entity confusion)
-- Irreversibility (the big gotcha)
-
-**Constraints shape decisions**: Event-sourced, permission lag, multi-region.
-
-**What it does NOT do**: Prevents scope confusion.
-
-**Pointers to depth**: Links to detail, doesn't duplicate it.
-
-**`verified` honestly absent**: the Identity Service is fictional, so nothing here is checkable. A real gestalt carries the commit its essence was checked against.
-
-**After reading**: You understand what Identity is, how it fits, what to be careful about. You could reason about where auth changes belong, predict blast radius, explain the system to someone else.
+Granting access works the same way. If the administrator gives Mira permission to read reports in Hill, a Hill token issued before the grant still lacks that permission.

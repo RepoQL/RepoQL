@@ -5,98 +5,76 @@ description: "Write, extend, fix or review a RepoQL connector: the two files tha
 
 # Write a connector
 
-A connector copies an outside source, such as a ticket tracker, a chat workspace or a billing API, into files RepoQL indexes beside the code. It does the work of understanding the source once, ahead of time: it fetches the records, shapes them into files the way their readers think about them, and teaches what their words mean. Every question asked of the import afterwards starts from that work.
+A RepoQL connector is **bespoke software for this user and their org — not an off-the-shelf vendor MCP**. Its superpower is compiling an outside source into the exact entities, folders, graph edges, SQL views/macros, and terminology that make *their* recurring questions fast and verifiable beside their code.
 
-You are done when an agent that has never seen the source answers its readers' questions from the import, correctly and with citations.
+## 1. What a connector is (the machinery)
 
-## What a connector is
+- **The files in a connector folder:**
+  - `connector.ts` — a TypeScript class extending `Connector` from `'repoql:connector'`, compiled into a QuickJS-NG WebAssembly module (hard source cap **1 MiB (1,048,576 bytes)**; type-check OOMs ~600 KB — never bundle static catalogs).
+  - `manifest.yaml` — declares the URI `scheme`, enabled handler `calls`, static literal `network.hosts` and `auth`, `secrets`, `source.roots`, `settings`, `events`, `functions`, `inference`, sweep intervals, and NuGet `package` identity (`id`, `version`, `authors`).
+  - Optional beside them: `sql/*.sql` (packaged SQL views and macros), `README.md` (shown at approval), `help/**.md` (served at `help:///connectors/installed/<scheme>/`, with `help/<scheme>.concept.md` as the startup cue), and `suite.json` (offline fixture suite — never packed).
+- **Install vs import, and how a sweep runs:**
+  - One **install** serves a scheme machine-wide under the operator's approved grant; each **import** (`tracker://acme`, validated by required `static parse(uri)`) owns its own private DuckDB database (`this.db`), published files, and refresh schedule.
+  - Each **sweep** (scheduled or `rql import <uri>`) runs one fresh sandbox call at a time — nothing survives between calls except `this.db`. The three handlers are listed by what each reads, **not in run order**: `render` runs whenever committed records have changed, so it runs between `fetch` pages and again after `analyze`:
+    1. **`fetch(cursor?)`** — reads the source (allowed network hosts or granted `source.roots`, optional `this.llm`) into `fetch`-owned `this.db` collections, paginating with cursors and returning `removeUnseen: true` on a complete full pass.
+    2. **`analyze(changes, cursor?)`** — reads the whole `this.db` with no network (optional `this.llm`) to derive summaries, classifications, or links into `analyze`-owned collections.
+    3. **`render(changes)`** (`void`) — reads `this.db` read-only (plus `settings` and optional `this.llm`) and deterministically writes indexed files (`.rqlobject`, `.md`, `.parquet`, `.csv`, `.json`) plus `this.concepts`/`this.vocabulary`; unchanged files are left alone, and large renders auto-slice up to 64 slices atomically. It must tolerate a half-finished `fetch` and `analyze` rows that do not exist yet: never assume a derived collection is populated, and link an `analyze`-fed file only once its row exists. (After a `recordsVersion` bump, renders are held until the full `fetch` and `analyze` have rewritten the old rows; a new module alone owes a full `analyze` and `render`, with no fetch.)
+  - Optional push & live handlers: **`openEvents`** (`this.http` only, returns stream URL) + **`mapEvent`** (<5s, event only, returns targeted `keys` or `pass: true` for webhooks, streams, or watched folders) and live SQL **`functions`** (`invoke`, <30s, network + read-only DB, no `this.llm`). Host injects declared credentials; echoed secrets fail the call.
+- **Packaging & NuGet v3 distribution:**
+  - `rql connector pack` compiles `connector.ts` to WASM and packs it with `manifest.yaml`, `README.md`, `sql/*.sql`, and `help/**.md` into a standard **NuGet `.nupkg` package** (8 MiB max).
+  - Install from a local `.nupkg`, or publish via `rql connector publish <nupkg> --feed <dir> [--url <https>]` and serve from **any NuGet v3-shaped feed** (local directory, static HTTPS `PackageBaseAddress/3.0.0` flat container / `index.json`, or `s3://bucket/prefix`), installed or updated by package ID with `--source` ([feeds.md](help:///connectors/feeds.md)).
 
-A connector is two files, usually in a folder of their own:
+## 2. Collaborate first, then design
 
-| File | What it is |
-|------|------------|
-| `connector.ts` | A TypeScript class that extends `Connector` from `'repoql:connector'`. RepoQL builds it into a WebAssembly module and runs it in a sandbox |
-| `manifest.yaml` | What the connector is and asks for: its URI scheme, the calls it answers, the URLs it reaches with the credential each one gets, its secrets, settings, functions and events |
+1. **Gather context before asking:** Inspect the workspace, the source's API/docs/fixtures, and working connectors first (`help:///connectors/samples/tracker/`, `help:///connectors/samples/slack/`, or live `RepoQL/Connectors.*` repos via `gh repo list RepoQL` / `rql import github://RepoQL/Connectors.Recall` — see [examples.md](help:///connectors/authoring/examples.md)).
+2. **Ask the user about their goal and how they work:** Clarify which recurring questions matter (including cases where a later update overturns an early claim), how the team slices the domain, what org-specific terminology or judgments belong in the connector, what coverage/freshness is needed, and what time/cost envelope is acceptable.
+3. **Shape for the org, not the vendor schema:**
+   - **`.rqlobject`** for core entities (with `#symbol=` child nodes and `rqlobject_edges` linking across sources, code, and dependencies); meaningful folder hierarchies so URI globs match how the team filters; **`.parquet`** for large typed tables; **`.md`** for prose/overviews.
+   - **SQL views and table/scalar macros (`sql/*.sql`)** for joins, counts, aggregations, and graph traversals — never duplicate what `explore` already does better. Views and macros may call `decide`, `decide_questions`, or `ask` at query time.
+   - **Live SQL functions** (`functions:` in `manifest.yaml`) when detail is too large or ephemeral to snapshot.
+   - **Curated memory (`this.concepts`, `this.vocabulary`):** Agree terms and concepts with the user — never auto-generate noisy vocabulary from raw records.
+   - **`overview.md`:** Name *every* way in (folders to `explore`, `#symbol=`, views/macros + their help pages) so readers don't get funnelled into SQL-only. Never write wall-clock "last ran" timestamps that churn quiet passes.
 
-`connector.ts` holds at most 1 MiB (1,048,576 bytes), and a larger file is refused when it is built. Nothing raises that limit: no manifest key, and no flag of a command. The type check that `rql connector test` and `rql connector pack` run has less room than the limit: it ran out of memory on about 600 KB of ordinary code, and it says so when it does.
+## 3. Nail `headline`, `structure`, and inference cost before coding
 
-Beside them you keep a suite, `suite.json`, which `rql connector test` runs offline. A connector may also bring a `README.md`, help pages under `help/`, and views and macros as `.sql` files under `sql/`.
+- **`headline` and `structure` make or break search:** When `withStructure(...)` is set (required on `.rqlobject`), the record's one whole-record embedding is made from **`structure` (plus tags) — never `headline`**. Under the default `embedding: full` the readable content is also chunked and embedded as passages; under `embedding: structure` the `structure` vector is all semantic search has. So put the record's meaning in `structure`. `headline` is scanned in `tree: headlines` and lists (single-line — collapse newlines). Draft 2–3 real `headline` + `structure` examples and review them with the user before coding `render`: lead with meaning, current truth, and late reversals/corrections — never bare IDs or status codes.
+- **Design for the time and money cost of `decide` and `llm`:** Estimate `records × calls × (~0.5s / tokens)` *before* writing `analyze` (a 10-record suite hides a multi-hour, expensive live pass). Escalate strictly up the ladder:
+  1. **Deterministic code first** (free, instant, exact — parse structured fields instead of asking a model).
+  2. **`this.llm.decide` where code won't do** (structured classification/tagging; batch or include thread context; keep input payloads minimal so exact-request cache hits survive unrelated edits).
+  3. **`this.llm.complete` (summarization) where `decide` won't do — only if worth the cost** (e.g., summarize once after a record settles, not on every live tick).
+  4. **Query-time `decide` / `ask` inside `sql/*.sql` views & macros** when only a small filtered slice needs judgment (paid on read, not across 100k ingested rows).
 
-| | What it is | Lives in |
-|---|------------|----------|
-| **An install** | One machine's copy of one version, serving its URI scheme, under the grant the operator approved | The machine's user configuration |
-| **An import** | One source, named by a URI such as `tracker://acme`, with its own database, files and schedule | A workspace's list of sources |
+## 4. Silent traps (pass offline suites, fail live)
 
-## The handlers, and what each may reach
+- **QuickJS-NG, not Node/browser:** No `Buffer`/`fs`/`fetch`/`URL`/`setTimeout`; `Math.random()` throws; `localeCompare` has no ICU and is slow on large sorts (compare by code unit or `compareInstants`).
+- **No unbounded child lists on a parent:** 4,096 nodes / 2 MiB cap per object; put growing children in their own objects/collections and summarize counts in `analyze`.
+- **Always filter `WHERE collection = ...` on `kv`:** Up to 64 collections have isolated physical tables; there are no secondary JSON indexes.
+- **Stage immutable Parquet once:** Write in `fetch`/`analyze` with `this.blobs.writeParquet` and `this.files.promote` in `render` so upgrades/re-renders don't re-encode.
+- **Deletions & upgrades:** `get`/`getMany` mark keys seen, **`list`/`changes`/`query` do not** (call `touch` or `removeUnseen` deletes rows); derived `analyze` facts never license deletion; bump `recordsVersion` when `fetch` changes stored shape.
+- **Real-world data hygiene:** HTTP text/JSON responses cap at **4 MiB** (use `responseType: 'bytes'` or `stage: true` for up to **16 MiB**); replace lone UTF-16 surrogates (`\uFFFD`); validate URIs before `.withReferences`; check combined `utf8Size` <=16 KiB; never report unread or truncated data as `false`/`0` (use `NULL` + `checked = false`).
 
-An import runs one pipeline, one call at a time, in a fresh sandbox each call: `fetch` until fetching settles, then `analyze`, then `render`. Render follows every call that changed something, so files appear while a long first pass is still reading. No state survives a call except what the import database holds.
+## 5. Build and judge with the user in the loop
 
-| Handler | Job | Reaches | Writes | Returns |
-|---------|-----|---------|--------|---------|
-| `fetch(cursor?)` | Copies what changed at the source into the import database | The network entries the manifest declares, or a granted folder; `this.llm` | Its own collections, through `this.db` | `{ cursor?, wait?, removeUnseen? }` |
-| `analyze(changes, cursor?)` | Decides what needs every record: a total, a ranking, a duplicate, a model's judgment | The whole database; `this.llm`; no network | Its own collections | `{ cursor?, wait? }` |
-| `render(changes)` | Turns records into files, and states the import's memory | The database, read only; settings; `this.llm` | Files through `this.files`; concepts and vocabulary | Nothing |
-| `openEvents()` | Says where the host dials the source's stream, at every connect | The network entries, to ask the source for a single-use URL | Nothing | `{ url, headers? }` |
-| `mapEvent(event)` | Turns a pushed event into the keys to fetch, or asks for a pass | The event alone, under five seconds | Nothing | `{ keys?, pass?, reconnect?, reply? }` |
-| A function | Answers a query live, from the source or the database | The network entries; the database, read only | Nothing | One answer per argument row |
+1. **Types & starting point:** Run `rql connector types <dir>` to generate `repoql-connector.d.ts` (the exact TypeScript API). Start from `samples/tracker`, `samples/slack`, or a live `RepoQL/Connectors.*` repo; align design and sample `headline`/`structure` with the user.
+2. **Test offline:** `rql connector test <dir>/connector.ts --fixtures <dir>/suite.json` (type-checks, runs pipeline, renders twice for byte determinism — split into slices only when a single render's change window holds two or more keys, so write two distinct keys in one `fetch` call of some generation — and offline `expect.views` incl. `parquet_data`/`csv_data`). **Note:** offline test skips install-time gates such as reserved schemes.
+3. **Pack & install/update live:** From a RepoQL workspace, `rql connector pack <dir>/connector.ts --out <dir>` (`--out` must exist) and re-test the `.nupkg`. Install/update via `../installing-connectors/SKILL.md` (`rql connector update <scheme> <nupkg>` for unchanged permissions; `rql connector install <nupkg>` for new installs or added permissions; or install by ID from a feed with `--source`).
+4. **Verify live & judge together:** Run `rql import <uri>`, wait for `rql import list` and `rql host status "<uri>**"`, then:
+   - Check `watch.connector_open`, `watch.connector_span`, and `watch.connector_operation` (`help:///connectors/telemetry.md`) **within 6 hours** across first full, unchanged refresh, and one-edit passes (requests/tokens are **not** credit charges).
+   - Run an **uncoached fresh-agent trial** with only the import root and open questions — inspect its *failed calls*, not just its final answer.
+   - **Review with the user:** Inspect real rendered `headline`/`structure` outputs, `explore`/`read`/`query` results (including an overturned-claim check and coverage boundaries), and pass costs together.
 
-A connector needs at least one of `fetch`, `analyze` and `render`, and `static parse(uri)` to be importable. A module never holds a secret: the host attaches the credential a network entry declares to each request that entry matches. [handlers.md](handlers.md) has every rule of a call, and [manifest.md](manifest.md) every member of the manifest.
+## 6. Required reference gates (do not guess syntax)
 
-Changing `render` is cheap: a new version renders every file again from the database, without asking the source. Changing what `fetch` keeps is expensive: you raise `recordsVersion` in the manifest, and the next pass fetches every record again.
+`manifest.yaml`, `suite.json`, `sql/*.sql`, and DuckDB queries have strict contracts not enforced by `.d.ts`. Open the matching reference page **before writing each artifact**:
 
-## The loop
+| Before writing | Open | Why skipping it breaks |
+|---|---|---|
+| `manifest.yaml` | [manifest.md](help:///connectors/authoring/manifest.md) | No `.d.ts`; unknown keys fail; `network.hosts` must be static literals; exact auth/event/function/`package` syntax |
+| `this.db.query` or `this.source.query` | [database-sql.md](help:///connectors/authoring/database-sql.md) | DuckDB JSON arrow precedence `(value->>'a') = $1`, `$1::JSON::VARCHAR[]` escape bug, `unnest` vs `list_contains`, tx OOM, WAL-only SQLite |
+| `.rqlobject`, Parquet, Markdown, links | [representation.md](help:///connectors/authoring/representation.md) | Publish refusals & warnings, `markdown.*` escaping, frontmatter numeric coercion trap, `canonicalAddress` |
+| `sql/*.sql` views/macros or `help/<scheme>.concept.md` | [views-and-memory.md](help:///connectors/authoring/views-and-memory.md) | `TRY_CAST` crash trap, UTC `now()`, banned column names (`at`, `by`, `of`, `similar`), enum/granularity `--` docs, query-time `decide`/`ask` |
+| `suite.json` | [suite-reference.md](help:///connectors/authoring/suite-reference.md) | No `.d.ts`; unmatched HTTP/LLM fail even if caught; `expect.views` runs at wall `now()`; offline `parquet_data`/`csv_data`; OAuth2/event shapes & failure generations |
 
-Run every command with absolute paths. A path you type at the command line may be anywhere.
+All focused authoring reference pages under `help:///connectors/authoring/` (plus CLI walkthrough at `help:///connectors/authoring.md` and NuGet v3 feed publishing at `help:///connectors/feeds.md`):
 
-1. **Start from the worked example.** `help:///connectors/samples/tracker/` holds a complete connector for an invented, authenticated, paged API: `connector.ts`, `manifest.yaml`, `suite.json`, and the later builds its suite names, `v2/` and `v3/`, each a `connector.ts` with its `manifest.yaml`. A copy of the folder passes `rql connector test`. Read each with `rql read "help:///connectors/samples/tracker/connector.ts => content" --token-budget 20000`, and `suite.json` with `--token-budget 50000`: a read larger than its budget is refused, saying what it would cost.
-2. **Write the declarations beside your connector.** `rql connector types <folder>` writes `repoql-connector.d.ts`, which declares and documents every member of the API, and a `tsconfig.json`. Read the declarations: they are the reference.
-3. **Write the two files and a suite.** Take each response in the suite from the real source, or from its documentation's examples. Never invent one.
-4. **Test offline.** `rql connector test <folder>/connector.ts --fixtures <folder>/suite.json` builds the connector, type-checks it, and runs every generation of the suite through the host's own pipeline, with no network and no credentials. [testing.md](testing.md) has the suite format.
-5. **Pack.** `rql connector pack <folder>/connector.ts --out <folder>` writes the `.nupkg` an install takes, named by the manifest's `package` block of `id`, `version` and `authors` ([manifest.md](manifest.md#the-package-it-is-published-as)). Raise `package.version` for each release. An install refuses a `.ts` file.
-6. **Install, then hand over.** The install is a grant, and the person decides it: follow `../installing-connectors/SKILL.md`. On a machine nobody sits at, state the grant as flags. To see which flags the manifest needs, install with too few, such as `--allow-host example.invalid --rate 1`: nothing is installed, and the refusal lists each flag to add. Then install with the flags it lists, leaving out the probe's own `example.invalid`.
-7. **Import, and read the result.** `rql import tracker://acme` returns at once, and `rql import list` shows the import fetching, then settled. Settled means the files are published; RepoQL then indexes them like any other files, behind whatever else the host is indexing. `rql host status "tracker://**"` says when they are ready. Then find the records the way a reader would: `rql explore`, `rql read`, and `rql query` over `Files`, the connector's views, and the frontmatter facts each file's `node` row holds, as `json_extract_string(properties, '$.frontmatter.status')`.
-
-## Rules for the whole job
-
-- **Find out who the readers are, and what they need, before anything else.** The person who asks for the connector speaks for them, and decides what must never be kept or shown.
-- **Never invent a source's response.** Take each one from the real source or its documentation, or ask the person for it.
-- **A doubtful answer removes nothing.** Throw on a status outside 2xx or a listing of the wrong shape. A broken response read as an empty list, on a full pass that returns `removeUnseen: true`, empties the import.
-- **Never decide what something means.** Propose a meaning, and teach it only once the person confirms it or the source states it.
-- **Treat anything that stops you reaching data as a limitation of RepoQL.** Tell the person, rather than quietly connecting less.
-
-## Shape the files for their readers
-
-An agent finds a file with `explore`, decides from its headline and structure whether it is the one, reads it with `read`, and counts and joins with `query`. Choose each representation by how someone will reach for the thing, never by how the source stores it.
-
-- **A core entity is an RQL object.** `rqlObject(kind, headline)` builds a version-two object: its parts are nodes, its relationships references, and what the connector judges of it annotations. Its structure leads with what a reader asks about: the state and the key facts, in the readers' words. Prose, tables and raw documents are Markdown, CSV and JSON files it refers to, and an overview stays Markdown.
-- **No record or object holds a collection that grows with the data.** Link in the direction the source defines, and from the bounded side when one side's list would grow: a pull request refers to its author. `analyze` stores each parent's counts, and a view answers the list. A limit's error says what grew and what to do.
-- **Give every file `origin`**, the web address a person opens for the record, and the record's own `time`.
-- **State each fact once, on the record it describes, already worked out.** A person's name sits on the person, and each issue that shows it is written again when it changes.
-- **Name a linked record by its canonical address in its own system**, so another connector's import joins on the same string.
-- **Help a reader choose the source.** What question would make someone reach for it before they know its name? Put that cue in the [optional startup concept](representation.md#the-startup-concept), `help/<scheme>.concept.md`. Keep lessons about individual imports in `render`.
-- **Teach only what no record says.** Terms translate the readers' words, and concepts say how to read a set of files. Teach only what the person confirmed or the source states.
-
-[representation.md](representation.md) has objects, where each fact lives, files, facts, kinds, links, memory, views and functions in depth.
-
-## Where the rest is
-
-| Read | When |
-|------|------|
-| [handlers.md](handlers.md) | Writing `fetch`, `analyze`, `render`, `mapEvent` or a function: the database, full SQL, the model, events, rate limits |
-| [manifest.md](manifest.md) | Declaring what the connector is and asks for |
-| [testing.md](testing.md) | The suite, the generations that prove an import stays true, and the trial by a reader who has never seen it |
-| [representation.md](representation.md) | Objects and the builder, files, facts, links, memory, views and functions |
-| `repoql-connector.d.ts`, which `rql connector types` writes | Every member of the API |
-| `help:///connectors/samples/tracker/` | A complete, tested connector |
-| `help:///connectors/authoring.md` | The commands, from a folder to an import |
-| `help:///connectors/telemetry.md` | What an import is doing now, what a stuck one waits for, and where a slow pass spends its time: the host records every call and every request, database operation and model request inside it, with no setup |
-| `../installing-connectors/SKILL.md` | Installing and importing it |
-
-## Before you call it done
-
-- Does `rql connector test` pass a suite whose responses came from the real source, with a generation for each case in [testing.md](testing.md#the-generations-that-prove-an-import-stays-true)?
-- Does a full pass fail, rather than remove everything, when the listing is broken?
-- After the import settles, does `rql explore` with a reader's own words rank the right file first, and does its headline say what it is?
-- Do you know where a full pass of the real source spends its time, from the host's own telemetry and not from a guess? [testing.md](testing.md#where-a-pass-spends-its-time)
-- Has an agent that has never seen the import answered an open question from it, given only its address? Read the calls it got wrong before you read its answer: [testing.md](testing.md#a-reader-who-has-never-seen-it).
-- Would you grant what this manifest asks for, from what its readme says?
+`read("help:///connectors/authoring/** => tree: headlines")`

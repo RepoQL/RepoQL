@@ -50,8 +50,8 @@ export function eye(x: number, y: number, size: number, isAwake: boolean, isStil
 }
 
 /** The resting look: the dashboard's eye in miniature, awake while a host is running. */
-export function badge(hasHost: boolean) {
-  const width = hasHost ? 58 : 112
+export function badge(hasHost: boolean, compact = false) {
+  const width = hasHost || compact ? 58 : 112
 
   return {
     width,
@@ -61,7 +61,7 @@ export function badge(hasHost: boolean) {
       `<rect x="1" y="1" width="${width - 2}" height="${H - 2}" rx="12" fill="${BG}" stroke="${NET}" stroke-opacity="${hasHost ? 0.35 : 0.15}"/>
 ${eye(3, 2, 22, hasHost)}
 <text x="30" y="17.5" ${FONT} font-size="12" font-weight="700" fill="${hasHost ? TEXT : DIM}">rql</text>
-${hasHost ? '' : `<text x="${width - 11}" y="17.5" text-anchor="end" ${MONO} font-size="10.5" fill="${DIM}">no host</text>`}`,
+${hasHost || compact ? '' : `<text x="${width - 11}" y="17.5" text-anchor="end" ${MONO} font-size="10.5" fill="${DIM}">no host</text>`}`,
     ),
   }
 }

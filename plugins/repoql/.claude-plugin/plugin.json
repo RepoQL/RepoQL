@@ -1,7 +1,7 @@
 {
   "name": "repoql",
   "displayName": "RepoQL",
-  "version": "1.7.24",
+  "version": "1.7.25",
   "description": "Queryable code intelligence \u2014 explore codebase structure without reading files.",
   "author": {
     "name": "Clanker Gear Limited",
@@ -28,7 +28,7 @@
     "display": {
       "type": "boolean",
       "title": "Show RepoQL host state",
-      "description": "Draw the rql footer label, the line for a long operation and the reason a RepoQL call is slow.",
+      "description": "Show activity, uplink connectivity, login status, credits, a dashboard shortcut and concise results in folded RepoQL groups.",
       "default": true
     }
   }

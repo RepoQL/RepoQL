@@ -43,9 +43,9 @@ Readiness and freshness are separate. The response footer reports indexing cover
 
 ## Authority follows the operation
 
-The optional uplink route exposes read-only tools. It does not provide a remote shell, redirect local writes, or authorize an import. Use the admin door and the appropriate account authority when the requested work includes importing or managing the estate. Read the current embedded guidance before choosing an administrative command.
+The uplink MCP route exposes read-only tools only. It does not provide a remote shell, redirect local writes, or authorize an import or host mutation over MCP. Manage imports via snapshots, `REPOQL_IMPORTS_SEED`, or commands run directly on the uplink host.
 
-Use the member/admin door URLs returned by RepoQL or shown in the portal. Never construct one from an organization display name. Existing sign-in can be reused; only ask for authentication when the operation actually requires it. CI door-token guidance is in `help:///hosting/uplink.md` and `help:///commands/auth.md`.
+Use the uplink URL returned by RepoQL or shown in the portal. Never construct one from an organization display name. Existing sign-in can be reused; only ask for authentication when the operation actually requires it. CI token guidance is in `help:///hosting/uplink.md` and `help:///commands/auth.md`.
 
 ## Deploy from the shipped guidance
 
@@ -66,7 +66,7 @@ The deployment choices with the largest consequences are:
 
 - **Keep the working index fast.** Active clones, the database, and trigram files belong on local or suitable block storage. EFS can hold a compressed archive at `/backup` while `/workspace` stays local. This avoids network filesystem metadata latency on each scan.
 - **Prepare, then serve.** Snapshot restores into an empty workspace, refreshes managed imports and seeds, completes indexing, writes an archive, and exits. With an existing workspace, omit restore and reuse its index. It runs a finite indexing host without dashboard or health listener. Preparation failure must prevent serving. Follow the platform recipe: Kubernetes supports the separate init-container pattern; the AWS example runs the long preparation in the main container after a short permissions container.
-- **Know what survives replacement.** A startup snapshot is not continuous backup. Later admin imports need a seed entry or a later offline snapshot; uncommitted/local-only changes need capture before losing the working volume. Never archive a live workspace or write the archive inside it.
+- **Know what survives replacement.** A startup snapshot is not continuous backup. Imports added while serving need a seed entry or a later offline snapshot; uncommitted/local-only changes need capture before losing the working volume. Never archive a live workspace or write the archive inside it.
 - **Keep identity and data separate.** The instance credential opens the tunnel. Repository credentials authorize private clones; an optional cloud API key authorizes cloud embeddings. Inject secrets through the platform, not committed configuration or Terraform raw-value inputs. The serving process runs as uid 1654 and needs appropriate volume and secret permissions.
 - **Run one replica per credential.** Use stop-then-start replacement. Two live replicas with the same identity disrupt each other. Size memory for the whole process: uplinks retain loaded trigrams by default, and DuckDB's budget is only part of total memory.
 
