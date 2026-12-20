@@ -183,3 +183,5 @@ A package carries the manifest, the built module, and three optional things from
 | `README.md` | What the connector reads and leaves out, which the operator reads before granting it |
 | `help/**.md` | Help pages, served at `help:///connectors/installed/<scheme>/` once installed |
 | `sql/*.sql` | Views and macros over the import's files, as [representation.md](representation.md#views) describes |
+
+One help page has a special role. The [startup concept](representation.md#the-startup-concept) at `help/<scheme>.concept.md` introduces the connector beside its imported sources. The filename opts in. There is no manifest setting.

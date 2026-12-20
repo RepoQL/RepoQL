@@ -5,7 +5,7 @@ description: "Install a connector that already exists and import a source throug
 
 # Install a connector
 
-Installing a connector is a grant. It says which hosts the connector may send any request to, with which secrets, and which folders of this machine it may read. The commands are short, and `help:///connectors/installing.md` has every flag. This skill is about whose decision each step is.
+Installing a connector is a grant. It says which hosts the connector may send any request to, with which secrets, and which folders of this machine it may read. A connector can also ask to show agents one line at session start wherever it is imported. Review the exact words with the person. A change to that line needs their approval again. The commands are short, and `help:///connectors/installing.md` has every flag. This skill is about whose decision each step is.
 
 ## Three decisions that are the person's
 

@@ -7,7 +7,7 @@
     "name": "Clanker Gear Limited",
     "url": "https://repoql.com"
   },
-  "homepage": "https://repoql.com",
+  "homepage": "https://repoql.com/uplink/",
   "repository": "https://github.com/RepoQL/RepoQL",
   "license": "MIT",
   "keywords": [
@@ -29,7 +29,7 @@
         "capabilities": [
           "Read"
         ],
-        "websiteURL": "https://repoql.com",
+        "websiteURL": "https://repoql.com/uplink/",
         "supportURL": "https://github.com/RepoQL/RepoQL/issues",
         "privacyPolicyURL": "https://repoql.com/privacy/",
         "termsOfServiceURL": "https://repoql.com/terms/",
