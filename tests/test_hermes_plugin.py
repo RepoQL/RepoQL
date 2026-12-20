@@ -142,7 +142,7 @@ class HermesPluginManifestAndRegistrationTests(unittest.TestCase):
         self.assertEqual([names for names, _ in ctx.session_envs], [["REPOQL_CWD"]])
         self.assertEqual(
             [k for k, _ in ctx.hooks],
-            ["transform_tool_result", "post_llm_call", "on_session_end", "on_session_delete"],
+            ["transform_tool_result", "post_llm_call", "on_session_finalize", "on_session_delete"],
         )
         self.assertIn("repoql", ctx.commands)
         self.assertEqual(ctx.commands["repoql"]["busy_policy"], "dispatch")
@@ -287,6 +287,87 @@ class HermesPluginBehaviorTests(unittest.TestCase):
             # Cleanup drops session
             self.mod._on_session_cleanup(session_id="s1")
             self.assertIsNone(self.mod._get_session_workspace("s1"))
+
+    def _fire(self, ctx, hook_name, **payload):
+        for name, callback in ctx.hooks:
+            if name == hook_name:
+                callback(**payload)
+
+    def test_capture_cooldown_and_in_flight_guard_last_the_session_not_the_turn(self):
+        ctx = _FakeContext(config={"capture_cadence": "every_turn"})
+        self.mod.register(ctx)
+        self.mod._remember_session_workspace("s-turn", "/repo")
+
+        # First turn triggers a review; the review thread is still running (guard held).
+        self.assertTrue(self.mod._should_trigger_capture(ctx, "s-turn", {}))
+        # Hermes fires on_session_end at the end of every turn, with a turn id.
+        turn_end = {"session_id": "s-turn", "turn_id": "t1", "completed": True, "interrupted": False}
+        self._fire(ctx, "on_session_end", **turn_end)
+        self.assertIn("s-turn", self.mod._CAPTURE_IN_FLIGHT)
+        self.assertFalse(self.mod._should_trigger_capture(ctx, "s-turn", {}))
+
+        # The review finishes; the cooldown still holds across the next turn end.
+        self.mod._CAPTURE_IN_FLIGHT.discard("s-turn")
+        self._fire(ctx, "on_session_end", **{**turn_end, "turn_id": "t2"})
+        self.assertFalse(self.mod._should_trigger_capture(ctx, "s-turn", {}))
+        self.assertEqual(self.mod._get_session_workspace("s-turn"), "/repo")
+
+        # A real session end clears it: finalize for one session, delete for every id removed.
+        self._fire(ctx, "on_session_finalize", session_id="s-turn", platform="cli", reason="session_boundary")
+        self.assertIsNone(self.mod._get_session_workspace("s-turn"))
+        self.assertTrue(self.mod._should_trigger_capture(ctx, "s-turn", {}))
+        self.assertTrue(self.mod._should_trigger_capture(ctx, "s-other", {}))
+        self._fire(
+            ctx, "on_session_delete",
+            session_id="s-other", reason="delete", profile="default", deleted_ids=["s-other", "s-turn"],
+        )
+        self.assertEqual(self.mod._CAPTURE_IN_FLIGHT, set())
+        self.assertEqual(dict(self.mod._CAPTURE_LAST_REVIEW), {})
+
+        # State that lasts a session is bounded for the life of the process.
+        for i in range(self.mod._MAX_TRACKED_SESSIONS + 5):
+            self.mod._should_trigger_capture(ctx, f"s-{i}", {})
+        self.assertEqual(len(self.mod._CAPTURE_LAST_REVIEW), self.mod._MAX_TRACKED_SESSIONS)
+
+    def test_host_switch_sticks_for_the_session_and_explicit_workspace_still_wins(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            first = Path(tmp) / "first"
+            second = Path(tmp) / "second repo"
+            for repo in (first, second):
+                (repo / ".git").mkdir(parents=True)
+            ctx = _FakeContext(session_cwd=str(first))
+            self.mod.register(ctx)
+            explore = {"uriGlob": "file:///**", "keywords": "auth"}
+
+            def call(tool, args, session_id="s1"):
+                return self.mod._inject_workspace_middleware(tool_name=tool, args=dict(args), session_id=session_id)
+
+            self.assertEqual(call("mcp__repoql__explore", explore)["args"]["workspace"], str(first.resolve()))
+
+            # The switch itself is passed through untouched (rql refuses a path given twice).
+            self.assertIsNone(call("mcp__repoql__command", {"command": f"host switch '{second}'"}))
+            # The next call is not sent back to the session cwd.
+            self.assertEqual(call("mcp__repoql__explore", explore)["args"]["workspace"], str(second))
+            self.assertEqual(call("mcp__repoql__command", {"command": "host status"})["args"]["workspace"], str(second))
+
+            # Explicit workspace and uplink still win, and do not disturb the switch.
+            self.assertIsNone(call("mcp__repoql__read", {"uriGlob": "a.py", "workspace": str(first)}))
+            self.assertIsNone(call("mcp__repoql__read", {"uriGlob": "a.py", "uplink": "team"}))
+            self.assertEqual(call("mcp__repoql__explore", explore)["args"]["workspace"], str(second))
+
+            # Another session is unaffected; the option form is understood; a later switch replaces the earlier one.
+            self.assertEqual(call("mcp__repoql__explore", explore, "s2")["args"]["workspace"], str(first.resolve()))
+            self.assertIsNone(call("mcp__repoql__command", {"command": f"host switch --path {first}"}))
+            self.assertEqual(call("mcp__repoql__explore", explore)["args"]["workspace"], str(first))
+
+            # A switch rql will refuse (not a directory) changes nothing.
+            self.assertIsNone(call("mcp__repoql__command", {"command": f"host switch {tmp}/missing"}))
+            self.assertEqual(call("mcp__repoql__explore", explore)["args"]["workspace"], str(first))
+
+            # The switch is cleared with the rest of the session state.
+            self.assertIsNone(call("mcp__repoql__command", {"command": f"host switch '{second}'"}))
+            self._fire(ctx, "on_session_delete", session_id="s1", reason="delete", profile="default")
+            self.assertEqual(call("mcp__repoql__explore", explore)["args"]["workspace"], str(first.resolve()))
 
     def test_transform_tool_result_surfaces_vocabulary_on_read_and_concepts_on_write(self):
         with tempfile.TemporaryDirectory() as tmp:

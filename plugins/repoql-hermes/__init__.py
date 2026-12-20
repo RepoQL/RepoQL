@@ -26,6 +26,7 @@ import logging
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -131,7 +132,8 @@ The `repoql` MCP server (`mcp__repoql__*`, discoverable via `tool_search`) is a 
 
 _SESSION_LOCK = threading.Lock()
 _SESSION_WORKSPACES: OrderedDict[str, str] = OrderedDict()
-_CAPTURE_LAST_REVIEW: dict[str, float] = {}
+_SESSION_HOST_SWITCHES: OrderedDict[str, str] = OrderedDict()
+_CAPTURE_LAST_REVIEW: OrderedDict[str, float] = OrderedDict()
 _CAPTURE_IN_FLIGHT: set[str] = set()
 _CAPTURE_FALLBACK_PENDING: list[dict[str, Any]] = []
 _ACTIVE_CTX: Any = None
@@ -194,14 +196,22 @@ def _is_hermes_internal_path(path: str) -> bool:
     return False
 
 
+def _track_session(table: OrderedDict[str, Any], session_id: str, value: Any) -> None:
+    """Record per-session state, dropping the oldest sessions past the cap. Caller holds ``_SESSION_LOCK``.
+
+    Session state lasts until Hermes says the session is gone, which a crashed process never says.
+    """
+    table[session_id] = value
+    table.move_to_end(session_id)
+    while len(table) > _MAX_TRACKED_SESSIONS:
+        table.popitem(last=False)
+
+
 def _remember_session_workspace(session_id: str, workspace: str) -> None:
     if not session_id or not workspace:
         return
     with _SESSION_LOCK:
-        _SESSION_WORKSPACES[session_id] = workspace
-        _SESSION_WORKSPACES.move_to_end(session_id)
-        while len(_SESSION_WORKSPACES) > _MAX_TRACKED_SESSIONS:
-            _SESSION_WORKSPACES.popitem(last=False)
+        _track_session(_SESSION_WORKSPACES, session_id, workspace)
 
 
 def _get_session_workspace(session_id: Optional[str]) -> Optional[str]:
@@ -209,13 +219,6 @@ def _get_session_workspace(session_id: Optional[str]) -> Optional[str]:
         return None
     with _SESSION_LOCK:
         return _SESSION_WORKSPACES.get(session_id)
-
-
-def _forget_session_workspace(session_id: Optional[str]) -> None:
-    if not session_id:
-        return
-    with _SESSION_LOCK:
-        _SESSION_WORKSPACES.pop(session_id, None)
 
 
 def _find_rql() -> Optional[str]:
@@ -438,6 +441,19 @@ def _is_host_switch_command(tool_name: str, args: Mapping[str, Any]) -> bool:
     return cmd == "host switch" or cmd.startswith("host switch ")
 
 
+def _host_switch_directory(args: Mapping[str, Any]) -> Optional[str]:
+    """The directory a ``host switch`` command selects, when it names one existing absolute directory."""
+    try:
+        argv = shlex.split(str(args.get("command") or ""))[2:]
+    except ValueError:
+        return None
+    if len(argv) == 2 and argv[0] == "--path":
+        argv = argv[1:]
+    if len(argv) != 1 or not os.path.isabs(argv[0]) or not os.path.isdir(argv[0]):
+        return None
+    return argv[0]
+
+
 def _resolve_active_workspace(session_id: Optional[str], cwd: Optional[str] = None) -> Optional[str]:
     if cwd:
         resolved = _resolve_workspace_root(cwd)
@@ -478,7 +494,12 @@ def _inject_workspace_middleware(
     cwd: Optional[str] = None,
     **_kwargs: Any,
 ) -> Optional[dict[str, Any]]:
-    """Bind ``mcp__repoql__*`` calls to the session's live workspace when not explicitly overridden."""
+    """Bind ``mcp__repoql__*`` calls to the session's live workspace when not explicitly overridden.
+
+    rql keeps one selected workspace per MCP process, and Hermes sessions can share that process. So a
+    ``host switch`` is remembered for its session and passed on that session's later calls, in place of
+    the session cwd.
+    """
     if not tool_name.startswith(_MCP_REPOQL_PREFIX) or not isinstance(args, dict):
         return None
     if isinstance(args.get("workspace"), str) and args["workspace"].strip():
@@ -486,9 +507,16 @@ def _inject_workspace_middleware(
     if isinstance(args.get("uplink"), str) and args["uplink"].strip():
         return None
     if _is_host_switch_command(tool_name, args):
+        # Passed through untouched: rql refuses a directory given both ways.
+        switched = _host_switch_directory(args)
+        if session_id and switched:
+            with _SESSION_LOCK:
+                _track_session(_SESSION_HOST_SWITCHES, session_id, switched)
         return None
 
-    workspace = _resolve_active_workspace(session_id, cwd)
+    with _SESSION_LOCK:
+        workspace = _SESSION_HOST_SWITCHES.get(session_id) if session_id else None
+    workspace = workspace or _resolve_active_workspace(session_id, cwd)
     if not workspace:
         return None
 
@@ -673,12 +701,21 @@ def _transform_tool_result(
     return f"{result}\n\n# RepoQL Concept Reminders\n\n{hints}"
 
 
-def _on_session_cleanup(*, session_id: Optional[str] = None, **_kwargs: Any) -> None:
-    _forget_session_workspace(session_id)
-    if session_id:
-        with _SESSION_LOCK:
-            _CAPTURE_LAST_REVIEW.pop(session_id, None)
-            _CAPTURE_IN_FLIGHT.discard(session_id)
+def _on_session_cleanup(
+    *, session_id: Optional[str] = None, deleted_ids: Optional[list[str]] = None, **_kwargs: Any
+) -> None:
+    """Drop a session's state once Hermes says the session is gone.
+
+    Registered for ``on_session_finalize`` and ``on_session_delete`` only. ``on_session_end`` is no
+    session end: Hermes fires it when each turn finishes.
+    """
+    gone = {sid for sid in (session_id, *(deleted_ids or ())) if isinstance(sid, str) and sid}
+    with _SESSION_LOCK:
+        for sid in gone:
+            _SESSION_WORKSPACES.pop(sid, None)
+            _SESSION_HOST_SWITCHES.pop(sid, None)
+            _CAPTURE_LAST_REVIEW.pop(sid, None)
+            _CAPTURE_IN_FLIGHT.discard(sid)
 
 
 # ── Closed-loop background concept & vocabulary capture ──────────────────────
@@ -954,7 +991,7 @@ def _should_trigger_capture(ctx: Any, session_id: str, review_signals: Optional[
         last = _CAPTURE_LAST_REVIEW.get(session_id)
         if last is not None and cooldown > 0 and (now - last) < cooldown:
             return False
-        _CAPTURE_LAST_REVIEW[session_id] = now
+        _track_session(_CAPTURE_LAST_REVIEW, session_id, now)
         _CAPTURE_IN_FLIGHT.add(session_id)
     return True
 
@@ -1233,7 +1270,7 @@ def register(ctx: Any) -> None:
         ctx.register_session_env(["REPOQL_CWD"], _resolve_session_env)
     ctx.register_hook("transform_tool_result", _transform_tool_result)
     ctx.register_hook("post_llm_call", _on_post_llm_call)
-    ctx.register_hook("on_session_end", _on_session_cleanup)
+    ctx.register_hook("on_session_finalize", _on_session_cleanup)
     ctx.register_hook("on_session_delete", _on_session_cleanup)
     ctx.register_command(
         "repoql",

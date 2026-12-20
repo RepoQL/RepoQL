@@ -15,7 +15,7 @@ tags:
 provides_hooks:
   - transform_tool_result
   - post_llm_call
-  - on_session_end
+  - on_session_finalize
   - on_session_delete
 provides_middleware:
   - tool_request
