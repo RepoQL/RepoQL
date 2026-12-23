@@ -16,8 +16,9 @@ OWNED_AGENTS = {'dora-the-codebase-explorer.md'}
 # Tools only a local host serves; this connection never offers them.
 LOCAL_ONLY_TOOLS = ('import(', 'execute(', 'command(', 'capture_concept(', 'capture_vocabulary(')
 
-# Exemplar skills that drive the local rql binary, which this plugin never installs.
-LOCAL_ONLY_SKILLS = {'monitoring-repoql', 'statusline-builder', 'writing-connectors', 'installing-connectors'}
+# Exemplar skills that drive the local rql binary, which this plugin never installs, or that teach tools and
+# help pages the remote connection should not send an agent to.
+LOCAL_ONLY_SKILLS = {'effective-repoql', 'monitoring-repoql', 'statusline-builder', 'writing-connectors', 'installing-connectors'}
 
 
 def files_under(directory):
@@ -74,6 +75,17 @@ class UplinkPluginTests(unittest.TestCase):
         self.assertNotIn('## Load', text)
         self.assertNotIn('help:///skills/', text)
         self.assertFalse((UPLINK / 'skills' / 'troubleshooting-repoql' / 'references').exists())
+
+    def test_nothing_it_ships_fetches_guidance_or_uses_a_tool_it_lacks(self):
+        # Everything an agent follows ships in the plugin. effective-markdown is the exemplar's text byte for byte.
+        for plugin in (UPLINK, ROOT / 'plugins' / 'repoql-uplink-antigravity'):
+            for path in sorted(plugin.rglob('*.md')):
+                if 'effective-markdown' in path.parts:
+                    continue
+                text = path.read_text(encoding='utf-8')
+                for phrase in ('help:///', *LOCAL_ONLY_TOOLS):
+                    with self.subTest(file=str(path.relative_to(ROOT)), phrase=phrase):
+                        self.assertNotIn(phrase, text)
 
     def test_marketplace_lists_the_plugin_under_its_manifest_name(self):
         manifest = json.loads((UPLINK / '.claude-plugin' / 'plugin.json').read_text(encoding='utf-8'))

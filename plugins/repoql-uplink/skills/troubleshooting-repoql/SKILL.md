@@ -43,7 +43,7 @@ One call separates three layers. If it fails, the fault is Connection or Access.
 
 ### 3. Split your input from the infrastructure
 
-A malformed query is the most common failure, and the host explains it: a bad column lists `Candidate bindings:`, a bad view says `Did you mean …?`, a read that matched nothing says what did not match. `Parser`, `Binder`, `Catalog`, and `Conversion Error` are your input. Read the message, run `DESCRIBE SELECT * FROM <view>`, or read `help:///schema/**`, and fix the call. The SQL surface also refuses `SET`, `PRAGMA`, writes, and multiple statements by design.
+A malformed query is the most common failure, and the host explains it: a bad column lists `Candidate bindings:`, a bad view says `Did you mean …?`, a read that matched nothing says what did not match. `Parser`, `Binder`, `Catalog`, and `Conversion Error` are your input. Read the message, run `DESCRIBE SELECT * FROM <view>`, and fix the call. The SQL surface also refuses `SET`, `PRAGMA`, writes, and multiple statements by design.
 
 ### 4. The trust footer is a free signal
 
@@ -88,7 +88,7 @@ Start at the first move. Escalate only if it does not explain the symptom.
 
 A `read` or `explore` that returns no match is usually not a failure. The response says why and what to try. Read it again before escalating.
 
-The host describes its own diagnostic views at `help:///schema/views/**`. Prefer that, and `DESCRIBE`, over any column name memorized here.
+An uplink can run a different RepoQL version. Prefer what `DESCRIBE` returns over any column name memorized here.
 
 ---
 

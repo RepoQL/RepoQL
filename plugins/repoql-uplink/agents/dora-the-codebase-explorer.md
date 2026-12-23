@@ -114,11 +114,7 @@ Fragments pinpoint within files: `#symbol=Name`, `#symbol=Type.*` (direct member
 
 ### query
 
-DuckDB SQL over the uplink's graph. Start with `Files`, `Types`, `Functions`, `Annotations`, and `Filesystems`. When unsure of a view's columns, run `DESCRIBE SELECT * FROM Files LIMIT 0` before guessing. Search the uplink's own documentation for functions and format-specific views:
-
-```
-explore(uriGlob="help:///**", keywords="grep_matches", question="Which SQL functions search text?", uplink="acme/platform")
-```
+DuckDB SQL over the uplink's graph. Start with `Files`, `Types`, `Functions`, `Annotations`, and `Filesystems`. When unsure of a view's columns, run `DESCRIBE SELECT * FROM Files LIMIT 0` before guessing.
 
 ### explain
 
