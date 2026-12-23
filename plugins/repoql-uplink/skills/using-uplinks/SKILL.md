@@ -36,7 +36,7 @@ explore(uriGlob="github://acme/api/**", keywords="authentication", question="Whe
 
 ## What this connection can do
 
-Read tools only: `explore`, `read`, `query`, `explain`, `discover_vocabulary`, and `uplinks`. Importing repositories, capturing concepts, running `execute`, and host commands need a local RepoQL install or the uplink's admin connection.
+Read tools only: `explore`, `read`, `query`, `explain`, `discover_vocabulary`, and `uplinks`. Nothing here changes an uplink. Adding a repository to one is its operator's job.
 
 The index reflects pushed code. The user's uncommitted edits are not in it, and a recent push may still be indexing. When freshness matters, check the source revision before concluding code is absent.
 
@@ -46,4 +46,4 @@ A call that fails, a missing tool, a missing uplink, or a missing repository eac
 
 ## Setting up or operating an uplink
 
-Deployment, storage, and access guidance is in `setting-up.md`, beside this file. Read it in full before you advise on either.
+This plugin only queries uplinks. To host one, the user follows https://repoql.com/docs/guides/cross-repo-self-hosted/.

@@ -11,8 +11,7 @@
 // For every skill a plugin carries that has a source folder, this keeps the plugin's own frontmatter (its name
 // and description are written for that agent), replaces the body with the source body, and copies the source's
 // other files beside it. A route skill (ROUTES) has no source of its own: it keeps its opening and points at
-// the effective-markdown files it routes to. Skills a plugin writes itself (OWNED) are never touched, except
-// that a source file such a skill needs beside it (EXTRAS) is copied in.
+// the effective-markdown files it routes to. Skills a plugin writes itself (OWNED) are never touched.
 //
 // Every help:///skills/ address in the source becomes a path relative to the file that holds it. An address
 // that reaches a skill the plugin does not carry, or a file that does not exist, fails the run.
@@ -56,12 +55,6 @@ const ROUTES = {
   "system-design": "design",
 };
 
-/** Source files a plugin's own skill carries beside it: plugin → skill → file name → source path. */
-const EXTRAS = {
-  "repoql-uplink": { "using-uplinks": { "setting-up.md": "using-uplinks/SKILL.md" } },
-  "repoql-uplink-antigravity": { "using-uplinks": { "setting-up.md": "using-uplinks/SKILL.md" } },
-};
-
 /** Source wording about loading files through RepoQL. Each rule must match, so a reworded source fails the run. */
 const FILE_RULES = {
   "research/SKILL.md": [
@@ -98,14 +91,7 @@ for (const plugin of PLUGINS) {
   const skills = join(ROOT, "plugins", plugin, "skills");
   const carried = new Set(readdirSync(skills).filter((name) => statSync(join(skills, name)).isDirectory()));
   for (const name of [...carried].sort()) {
-    if (OWNED.has(name) || OWNED_BY[plugin]?.has(name)) {
-      for (const [file, from] of Object.entries(EXTRAS[plugin]?.[name] ?? {})) {
-        const key = posix.join(name, file);
-        const text = source(join(SOURCE, from));
-        writeFileSync(join(skills, name, file), localize(applyRules(addressHelp(text, from, `${plugin}/${key}`), from), key, carried, skills, `${plugin}/${key}`));
-      }
-      continue;
-    }
+    if (OWNED.has(name) || OWNED_BY[plugin]?.has(name)) continue;
     const target = join(skills, name);
     const { frontmatter, body } = split(readFileSync(join(target, "SKILL.md"), "utf8"));
     if (ROUTES[name]) {

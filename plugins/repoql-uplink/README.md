@@ -4,15 +4,6 @@ Your organization's shared RepoQL indexes, from one remote connection. Nothing t
 
 An uplink is a RepoQL index your organization hosts. This plugin connects your assistant to the single endpoint that reaches every uplink your account can access, so it can search and read your team's repositories without cloning them. It works in Codex, Claude Code, the Claude desktop app, and claude.ai.
 
-## Which plugin
-
-| You want | Install |
-|---|---|
-| Code intelligence for the repository you are working in, plus uplinks by name | [RepoQL for Codex](../repoql-codex/README.md) or [RepoQL for Claude](../repoql/README.md) |
-| Only your organization's shared indexes, with no local binary — a cloud session, a locked-down machine, a repository you have not cloned | `repoql-uplink` |
-
-Install one. The `repoql` plugin already reaches the same uplinks through its local tools.
-
 ## Installation
 
 You need a RepoQL account with access to at least one uplink. An organization admin hosts one with `rql uplink`.
@@ -72,17 +63,17 @@ In the desktop app or claude.ai, add it as a custom connector. The URL must be a
 
 Each read tool takes an optional `uplink`. Omit it to use your sign-in default; pass a name to send that one call elsewhere.
 
-The connection is read-only. Importing repositories, capturing concepts, and host administration need the [`repoql`](https://github.com/RepoQL/RepoQL/tree/main/plugins/repoql) plugin or the uplink's admin connection.
+The connection is read-only. It cannot add a repository to an uplink or change its settings; the uplink's operator does that.
 
 ### Skills
 
 Two are written for this connection. **using-uplinks** covers choosing a destination and routing each call. **troubleshooting-repoql** finds which layer a failure is in — sign-in, access, the uplink, its host, or its index — and who owns the fix.
 
-The rest are the same skills the `repoql` plugin ships, with their full text in this plugin: **effective-repoql**, **research**, **effective-markdown**, **findings**, **north-star**, **flow**, **system-design**, **plan**, **odad**, **mermaid-diagrams**, and **skill-builder**.
+The rest are the same skills the `repoql` plugin ships, with their full text in this plugin: **research**, **effective-markdown**, **findings**, **north-star**, **flow**, **system-design**, **plan**, **odad**, **mermaid-diagrams**, and **skill-builder**.
 
 ### Agents
 
-**dora-the-codebase-explorer** investigates your team's code through the uplinks in its own context, using only this connection's read tools. **researcher** gathers evidence on one direction for the research skill.
+**dora-the-codebase-explorer** investigates your team's code through the uplinks in its own context, through this connection's read tools. **researcher** gathers evidence on one direction for the research skill.
 
 ### No hooks, no binary
 
@@ -95,7 +86,11 @@ The plugin is one remote MCP connection to `https://mcp.repoql.com/uplink`. Noth
 - **Sign-in:** the connection signs in through your browser with OAuth, using your RepoQL account. Your MCP client stores the resulting token; the plugin holds no credential of its own.
 - **Each tool call:** its parameters — globs, keywords, questions, SQL — go to `mcp.repoql.com`. The service relays the call to the uplink you choose, a RepoQL host that your organization runs, and returns that host's answer to your assistant.
 - **What the answers contain:** code and documents from the repositories that uplink indexes, limited to the uplinks your account can access.
-RepoQL handles both under its privacy policy. See [Your data](https://repoql.com/docs/your-data/), the [privacy policy](https://repoql.com/privacy/) and the [subprocessors](https://repoql.com/subprocessors/).
+- **Usage records:** RepoQL keeps a record of each tool call for 30 days, including its parameters and any error message, but not the answer. The uplink's operator can turn this off with `telemetry.enabled = false`.
+- **Audit trail:** your organization can see who called which tool on which uplink, and when.
+- **AI processing:** `explain` and result ranking can send your question and relevant code to the AI providers in the [subprocessors](https://repoql.com/subprocessors/) list.
+
+See [Your data](https://repoql.com/docs/your-data/), the [privacy policy](https://repoql.com/privacy/) and the [subprocessors](https://repoql.com/subprocessors/).
 
 ## How to use it
 
