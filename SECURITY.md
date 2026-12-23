@@ -4,7 +4,7 @@
 
 Do not open a public GitHub issue for security vulnerabilities.
 
-Report issues privately through [GitHub Private Vulnerability Reporting](https://github.com/RepoQL/RepoQL/security/advisories/new) or by emailing `support@repoql.com`. Include reproduction steps, affected plugin or `rql` version, and impact.
+Report issues privately through [GitHub Private Vulnerability Reporting](https://github.com/RepoQL/RepoQL/security/advisories/new) or by emailing `support@repoql.ai`. Include reproduction steps, affected plugin or `rql` version, and impact.
 
 ## Supported versions
 
