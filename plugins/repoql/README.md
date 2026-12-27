@@ -47,7 +47,7 @@ There is no separate index step — the host indexes a repository automatically 
 | `explore` | The landscape, ranked by meaning — give it `uriGlob`, `keywords`, and a `question`. Start here. |
 | `read` | Exactly the slice you need — `=> structure` for signatures, `=> tree: headlines` for an overview, `#symbol=` / `#line=` for precision. |
 | `query` | SQL over the graph, git, and parsed data. |
-| `explain` | A synthesized, cited answer drawn from source. |
+| `explain` | A cited answer drawn from source, written by Claude, an AI model run by Anthropic. |
 | `import` / `unimport` | Pull external repos into the graph (`github://owner/repo`). |
 | `execute` | JavaScript in a sandboxed WASM environment. |
 | `command` | Diagnostics, auth, config. |
@@ -111,7 +111,7 @@ RepoQL indexes, parses and queries your code on your machine. What can leave it 
 |---|---|---|---|
 | Installing `rql` (once, when you or Claude run the installer) | `downloads.repoql.ai` | Download requests for the installer and the binary | Don't run the installer |
 | Always, signed in or not | `downloads.repoql.ai` | A request for the latest release pointer. A newer release is downloaded and applied after its signature and SHA-256 are verified. | Set `update.check` or `update.apply` to `false` in your user configuration (see `help:///commands/update.md`) |
-| Signed in | `api.repoql.ai` | The text RepoQL embeds, reranks or explains: summaries and chunks of the files it indexes, and your queries | Stay signed out. Embeddings are then computed locally, and reranking and cloud explain are off. |
+| Signed in | `api.repoql.ai` | The text RepoQL embeds, reranks or explains: summaries and chunks of the files it indexes, and your queries. Claude, an AI model run by Anthropic, writes the answers from `explain`, the `question:` view in `read`, and `ask()` in `query`. Voyage AI embeds and ranks, and TypeSafe AI answers `decide()`. | Stay signed out. Embeddings are then computed locally, and reranking and cloud explain are off. |
 | Signed in | `api.repoql.ai` | One usage record per tool call: the tool, its outcome, timings, its parameter values as you typed them, the `rql` version, OS, architecture and a random installation ID. No file content. | `DO_NOT_TRACK=1`, or set `telemetry.enabled` to `false`. Set `telemetry.params` to `false` to keep the names and outcomes but drop the values. |
 | Signed in with a personal login, while you work in Claude Code | `portal.repoql.ai` | An authenticated request for your credit balance and today's usage total, at most every 15 minutes. Opening the Credits pane also asks for today's usage by service. No code, prompts or queries. | Stay signed out |
 | Signed in, when no RepoQL host is running | RepoQL's account service | A request that checks the sign-in stored on your machine, on activity about every 5 minutes and when you open the status pane. No code, prompts or queries. | Stay signed out |

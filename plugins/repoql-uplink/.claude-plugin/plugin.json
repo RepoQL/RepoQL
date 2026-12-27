@@ -1,8 +1,8 @@
 {
   "name": "repoql-uplink",
   "displayName": "RepoQL Uplink",
-  "version": "1.0.11",
-  "description": "Your organization's RepoQL uplinks from one remote connection — query shared code indexes with no local install.",
+  "version": "1.0.12",
+  "description": "Your organization's RepoQL uplinks from one remote connection — query shared code indexes with no local install. Answers from explain are written by Claude, an AI model run by Anthropic.",
   "author": {
     "name": "Clanker Gear Limited",
     "url": "https://repoql.com"

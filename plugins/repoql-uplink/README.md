@@ -58,7 +58,7 @@ In the desktop app or claude.ai, add it as a custom connector. The URL must be a
 | `explore` | The landscape, ranked by meaning — give it `uriGlob`, `keywords`, and a `question`. |
 | `read` | Exactly the slice you need — `=> structure` for signatures, `#symbol=` / `#line=` for precision. |
 | `query` | SQL over the graph, git, and parsed data. |
-| `explain` | A synthesized, cited answer drawn from source. |
+| `explain` | A cited answer drawn from source, written by Claude, an AI model run by Anthropic. |
 | `discover_vocabulary` | Your words, translated into the repository's real names. |
 
 Each read tool takes an optional `uplink`. Omit it to use your sign-in default; pass a name to send that one call elsewhere.
@@ -88,7 +88,8 @@ The plugin is one remote MCP connection to `https://mcp.repoql.com/uplink`. Noth
 - **What the answers contain:** code and documents from the repositories that uplink indexes, limited to the uplinks your account can access.
 - **Usage records:** RepoQL keeps a record of each tool call for 30 days, including its parameters and any error message, but not the answer. The uplink's operator can turn this off with `telemetry.enabled = false`.
 - **Audit trail:** your organization can see who called which tool on which uplink, and when.
-- **AI processing:** `explain` and result ranking can send your question and relevant code to the AI providers in the [subprocessors](https://repoql.com/subprocessors/) list.
+- **Answers written by another AI model:** `explain`, the `question:` view in `read`, and `ask()` in `query` send your question and relevant code to Claude, an AI model run by Anthropic. Claude writes the answer, separately from the assistant you are using.
+- **Other AI processing:** Voyage AI ranks results, and TypeSafe AI answers `decide()` in `query`. See the [subprocessors](https://repoql.com/subprocessors/) list.
 
 See [Your data](https://repoql.com/docs/your-data/), the [privacy policy](https://repoql.com/privacy/) and the [subprocessors](https://repoql.com/subprocessors/).
 
