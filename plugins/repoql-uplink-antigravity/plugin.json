@@ -3,7 +3,7 @@
   "name": "repoql-uplink",
   "displayName": "RepoQL Uplink",
   "version": "1.0.12",
-  "description": "Search, read, and compare code across your organization's shared RepoQL indexes from one remote connection — no local install or checkout required. Answers from explain are written by Claude, an AI model run by Anthropic.",
+  "description": "Search, read, and compare code across your organization's shared RepoQL indexes from one remote connection — no local install or checkout required.",
   "logo": "assets/icon.svg",
   "suggestedPrompts": [
     "Show me the RepoQL uplinks I can access and help me choose one for this task",
