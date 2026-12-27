@@ -88,7 +88,7 @@ The plugin is one remote MCP connection to `https://mcp.repoql.com/uplink`. Noth
 - **What the answers contain:** code and documents from the repositories that uplink indexes, limited to the uplinks your account can access.
 - **Usage records:** RepoQL keeps a record of each tool call for 30 days, including its parameters and any error message, but not the answer. The uplink's operator can turn this off with `telemetry.enabled = false`.
 - **Audit trail:** your organization can see who called which tool on which uplink, and when.
-- **AI processing:** `explain` and result ranking can send your question and relevant code to the AI providers in the [subprocessors](https://repoql.com/subprocessors/) list.
+- **AI processing:** answers from `explain`, `question:` and `ask()` are written by Claude, an AI model run by Anthropic, which receives your question and the relevant code. Other AI providers, such as for result ranking, are in the [subprocessors](https://repoql.com/subprocessors/) list.
 
 See [Your data](https://repoql.com/docs/your-data/), the [privacy policy](https://repoql.com/privacy/) and the [subprocessors](https://repoql.com/subprocessors/).
 
