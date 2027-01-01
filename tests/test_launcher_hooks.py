@@ -32,6 +32,8 @@ elif args[:2] == ['concept', 'hints']:
         print(json.dumps({'concepts': [{'uri': 'concept:///Rule.md', 'invariant': 'Preserve the contract.'}]}))
     else:
         print('concept:///Rule.md\\tPreserve the contract.')
+elif args[:2] == ['concept', 'contact']:
+    print('concept:///Contact.md\\tMeet the contract.')
 elif args[:2] == ['vocabulary', 'hints']:
     print('DirtySweep [engine] - The dirty-file actor.')
 elif args[:2] == ['worktree', 'check']:
@@ -63,6 +65,7 @@ class LauncherFixture(unittest.TestCase):
             'concepts-write-hook': {**base, 'tool_name': 'Write', 'tool_input': {
                 'file_path': 'a.cs', 'patch': '*** Update File: a.cs'}},
             'vocabulary-read-hook': {**base, **read},
+            'concepts-contact-hook': {**base, 'tool_name': 'Bash', 'tool_input': {'command': 'cat a.cs'}},
             'worktree-check-hook': {**base, **read},
             'worktree-track-hook': {**base, 'tool_name': 'Edit', 'tool_input': {'file_path': str(self.workspace / 'a.cs')}},
             'worktree-before-command-hook': {**base, 'tool_name': 'Bash', 'tool_input': {'command': 'git worktree add ../x'}},
@@ -72,6 +75,7 @@ class LauncherFixture(unittest.TestCase):
         self.expected = {'session-start': ('SessionStart', '# RepoQL: Repository Orientation'),
                          'concepts-write-hook': ('PreToolUse', 'concept:///Rule.md\tPreserve the contract.'),
                          'vocabulary-read-hook': ('PostToolUse', 'DirtySweep [engine]'),
+                         'concepts-contact-hook': ('PostToolUse', 'concept:///Contact.md\tMeet the contract.'),
                          'worktree-check-hook': ('PostToolUse', 'RepoQL worktree notice.'),
                          'worktree-command-hook': ('PostToolUse', 'RepoQL worktree notice.'),
                          'worktree-subagent-hook': ('SubagentStart', 'RepoQL worktree notice.')}

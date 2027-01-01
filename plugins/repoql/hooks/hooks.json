@@ -49,6 +49,16 @@
         ]
       },
       {
+        "matcher": "^(Bash|Read|Grep)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": ". \"${CLAUDE_PLUGIN_ROOT}/scripts/concepts-contact-hook.cmd\"",
+            "timeout": 5
+          }
+        ]
+      },
+      {
         "matcher": "^(Write|Edit|MultiEdit|NotebookEdit)$",
         "hooks": [
           {

@@ -34,13 +34,18 @@ function ConvertFrom-HookJson([string]$text) {
     }
 }
 
-# Parse the hook payload on stdin. PowerShell may put a byte-order mark ahead of
-# the text it pipes to this process.
+# The hook payload on stdin, as text. PowerShell may put a byte-order mark ahead
+# of the text it pipes to this process.
+function Read-HookText {
+    $buffer = New-Object System.IO.MemoryStream
+    [Console]::OpenStandardInput().CopyTo($buffer)
+    return $utf8.GetString($buffer.ToArray()).TrimStart([char]0xFEFF)
+}
+
+# Parse the hook payload on stdin, or return nothing when it is not JSON.
 function Read-HookInput {
     try {
-        $buffer = New-Object System.IO.MemoryStream
-        [Console]::OpenStandardInput().CopyTo($buffer)
-        return ConvertFrom-HookJson $utf8.GetString($buffer.ToArray()).TrimStart([char]0xFEFF)
+        return ConvertFrom-HookJson (Read-HookText)
     } catch {
         return $null
     }
