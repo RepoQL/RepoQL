@@ -21,8 +21,9 @@ project="${CLAUDE_PROJECT_DIR:-}"
 [ -d "$project" ] || exit 0
 cd "$project"
 
-# The payload streams straight through. A shell variable would drop a NUL and a long command would not fit an argument.
-if ! hints=$(REPOQL_CWD="$project" rql concept contact --limit 3); then
+# Claude Code hands a hook its payload on a socket, which rql refuses to read, so cat turns it into a pipe. The payload
+# never becomes an argument: a long command would not fit one.
+if ! hints=$(cat | REPOQL_CWD="$project" rql concept contact --limit 3); then
     printf '%s\n' 'RepoQL concept hints: CLI failed; continuing.' >&2
     exit 0
 fi

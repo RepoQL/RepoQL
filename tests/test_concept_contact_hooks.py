@@ -2,13 +2,18 @@
 import json
 from pathlib import Path
 import re
+import socket
+import subprocess
 import tempfile
 import unittest
 
-from hook_support import Cases, IMPLEMENTATIONS, ROOT, argv, context_of, hook_env, install_fake, run, same_path
+from hook_support import BASH, Cases, IMPLEMENTATIONS, ROOT, argv, context_of, hook_env, install_fake, run, same_path
 
 FAKE_RQL = '''
-import json, os, sys
+import json, os, stat, sys
+if stat.S_ISSOCK(os.fstat(0).st_mode):
+    print('a socket is not read', file=sys.stderr)
+    sys.exit(2)
 content = sys.stdin.buffer.read().decode('utf-8')
 with open(os.environ['HOOK_CALLS'], 'a') as log:
     log.write(json.dumps({'args': sys.argv[1:], 'cwd': os.getcwd(), 'workspace_pin': os.environ.get('REPOQL_CWD'), 'content': content}) + '\\n')
@@ -57,6 +62,19 @@ class ConceptContactHooksTests(Cases, unittest.TestCase):
                 call = self.calls()[-1]
                 self.assertEqual(call['args'], ['concept', 'contact', '--limit', '3'])
                 self.assertEqual(json.loads(call['content']), payload)
+
+    @unittest.skipUnless(BASH, 'Claude Code hands a hook a socket on macOS and Linux')
+    def test_reads_a_payload_that_arrives_on_a_socket(self):
+        ours, theirs = socket.socketpair()
+        with ours, theirs:
+            process = subprocess.Popen(argv('sh', 'repoql', 'concepts-contact-hook'), stdin=theirs, stdout=subprocess.PIPE,
+                                       stderr=subprocess.PIPE, env=self.env, cwd=self.root)
+            theirs.close()
+            ours.sendall(json.dumps(self.payload('cat src/A.cs')).encode('utf-8'))
+            ours.shutdown(socket.SHUT_WR)
+            stdout, stderr = process.communicate(timeout=30)
+        self.assertEqual(stderr, b'')
+        self.assertEqual(json.loads(stdout)['hookSpecificOutput']['additionalContext'], CONTEXT)
 
     def test_asks_the_host_of_the_project_and_never_of_the_folder_the_shell_is_in(self):
         for implementation in IMPLEMENTATIONS:
